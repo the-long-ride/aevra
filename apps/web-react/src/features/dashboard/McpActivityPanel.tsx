@@ -1,7 +1,6 @@
 import type { McpActivityEntry, WorkspaceSummary } from '@aevra/admin-contracts';
 import { useMemo } from 'react';
 import { DataTable } from '../../components/DataTable';
-import { JsonDetailView } from '../../components/JsonDetailView';
 import { useDialog } from '../../components/Dialog';
 import {
   McpActivityProvider,

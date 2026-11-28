@@ -89,6 +89,25 @@
   min-width: 220px;
 }
 
+.tool-overrides {
+  display: grid;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline);
+}
+
+.tool-overrides-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-overrides-body {
+  display: grid;
+  gap: 8px;
+}
+
 .connection-origins ul {
   display: grid;
   gap: 6px;

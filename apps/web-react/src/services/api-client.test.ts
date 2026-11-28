@@ -17,7 +17,9 @@ afterEach(() => {
 
 describe('requestJson', () => {
   it('sends no-store and json headers and parses JSON bodies', async () => {
-    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => jsonResponse({ value: 1 }));
+    const fetchMock = vi.fn(async (_path: string, _init?: RequestInit) =>
+      jsonResponse({ value: 1 }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(requestJson('/api/x', { method: 'POST', body: '{}' })).resolves.toEqual({
@@ -91,7 +93,7 @@ describe('requestJson', () => {
 describe('requestText', () => {
   it('returns response text on success without forcing headers', async () => {
     const fetchMock = vi.fn(
-      async (_path: string, init?: RequestInit) =>
+      async (_path: string, _init?: RequestInit) =>
         ({
           ok: true,
           status: 200,

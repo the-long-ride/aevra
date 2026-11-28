@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { DataTable } from '../../components/DataTable';
 import { useDialog } from '../../components/Dialog';
 import { PageState } from '../../components/PageState';
@@ -8,7 +8,7 @@ import { usePollingResource } from '../../hooks/use-polling-resource';
 import { ConnectorModal } from './ConnectorModal';
 import { ConnectionDetailModal, type ActiveConnection } from './ConnectionDetailModal';
 import { dashboardOrder } from './dashboard-order';
-import { loadDashboard, revokeActiveConnection, type DashboardData } from './dashboard-service';
+import { loadDashboard, revokeActiveConnection } from './dashboard-service';
 import { DashboardSection } from './DashboardSection';
 import { McpActivityPanel } from './McpActivityPanel';
 import { RuntimeManagementModal } from './RuntimeManagementModal';

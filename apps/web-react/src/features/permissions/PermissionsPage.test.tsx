@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { DialogProvider } from '../../components/Dialog';
 import { installApiFixtures } from '../../test/api-fixtures';
 import { buildActorOptions } from './permissions-helpers';
@@ -155,14 +155,14 @@ test('handles revoke confirmation and cancellation', async () => {
   await user.click(revokeBtn);
   const cancelDialog = screen.getByRole('dialog', { name: 'Revoke permission rule' });
   await user.click(within(cancelDialog).getByRole('button', { name: 'Cancel' }));
-  expect(fetchMock.mock.calls.some(([url, init]) => init?.method === 'DELETE')).toBe(false);
+  expect(fetchMock.mock.calls.some(([_url, init]) => init?.method === 'DELETE')).toBe(false);
 
   // 2. Confirm revoke
   await user.click(revokeBtn);
   const confirmDialog = screen.getByRole('dialog', { name: 'Revoke permission rule' });
   await user.click(within(confirmDialog).getByRole('button', { name: 'Revoke' }));
   await waitFor(() =>
-    expect(fetchMock.mock.calls.some(([url, init]) => init?.method === 'DELETE')).toBe(true),
+    expect(fetchMock.mock.calls.some(([_url, init]) => init?.method === 'DELETE')).toBe(true),
   );
 });
 

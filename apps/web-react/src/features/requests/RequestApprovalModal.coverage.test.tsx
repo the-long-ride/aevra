@@ -52,7 +52,7 @@ describe('RequestApprovalModal coverage', () => {
 
   it('handles YOLO session enable confirmation and cancellation', async () => {
     const user = userEvent.setup();
-    const fetchMock = installApiFixtures();
+    installApiFixtures();
     const onActioned = vi.fn().mockResolvedValue(undefined);
 
     const data: RequestsData = {

@@ -103,10 +103,7 @@ describe('BrowserSetupModal', () => {
       expiresAt: '2026-01-01T00:05:00Z',
     });
 
-    let writeTextArg = '';
-    const writeTextSpy = vi.fn().mockImplementation(async (text: string) => {
-      writeTextArg = text;
-    });
+    const writeTextSpy = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: writeTextSpy },
