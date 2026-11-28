@@ -71,7 +71,7 @@ async function fixture() {
         }
         throw new Error('unauthorized');
       },
-    } as any,
+    },
     undefined,
     () => false,
     { sessions, service } as any,

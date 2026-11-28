@@ -66,7 +66,7 @@ function runtimeHarness() {
           expiresAt: new Date(Date.now() + 60_000).toISOString(),
         };
       },
-    } as any,
+    },
     undefined,
     () => false,
     runtime,
@@ -256,6 +256,6 @@ test('OperationService write merges via cross-session ReadVersionCache and inval
   );
   assert.ok(reads.stats().crossSessionHits >= 2);
 
-  await opService.delete('ses-rotated', { path: '/doc.txt' });
+  await opService.delete('ses-rotated', { path: '/doc.txt', recursive: false });
   assert.equal(reads.get('ses-rotated', 'w1', '/doc.txt', 'h3', scopeKey), null);
 });
