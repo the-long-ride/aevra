@@ -38,7 +38,7 @@ The public MCP discovery surface exposes batch tools as the normal interface for
 - `file_read_many` accepts one to 32 reads, preserves input ordering, uses bounded concurrency, and returns a result for each requested path.
 - `file_write_many` accepts one to 32 creates, replacements, or patches. Its item schema is discriminated by operation, duplicate target paths are rejected before dispatch, and each mutation still uses the ordinary approval, recovery, conflict, and workspace-lock path.
 - `files_download` and `files_upload` accept one to 64 entries or paths per call, ask for one HIGH `files:transfer` approval per batch (skipped under YOLO risk `do-whatever`), and report per-entry results. Server `_meta` (name, version, description, icon) is sent only on `initialize`, `server/discover`, `tools/list` and base-tool results.
-- Tools switched off in Settings > Tools (`tools.disabled`) are absent from `tools/list` and refused by name. The server has no notification stream, so `notifications/tools/list_changed` is not sent; clients see changes on their next `tools/list` or reconnect.
+- Globally disabled tools in Settings > Tools (`tools.disabled`) are absent from `tools/list` and refused by name unless overridden on a specific connector profile (`enabledTools` wins over `tools.disabled` and `toolGroups`; `disabledTools` overrides for that connector). Core tools cannot be disabled. The server has no notification stream, so `notifications/tools/list_changed` is not sent; clients see changes on their next `tools/list` or reconnect.
 - `command_run_many` accepts one to 16 commands and uses bounded scheduling while serializing commands whose effects may conflict.
 
 The singular primitives `file_read`, `file_create`, `file_write`, `file_patch`, and `command_run` remain internal service operations used by batch delegation and backward-compatible direct calls. They are intentionally omitted from `tools/list` and are not part of model-facing tool selection.
@@ -62,8 +62,10 @@ Results are compacted once at the MCP edge before serialization:
 
 ### Transport and speed optimizations
 
-- **Serialize once:** Responses are serialized once via `sendJsonBody`; the exact serialized string feeds the token usage meter.
-- **Cached tool lists:** Tool catalogs memoize serialized definitions per group set.
+- **Serialize once & cached metadata (`McpResponseCache`):** Responses serialize once via canonical JSON/ordering (`canonicalJson`, `sendPrecompressedJsonBody` / `sendJsonBody`). Read-only metadata responses (`tools/list`, `prompts/list`, `server/discover`) cache per actor/profile/global-switch/upstream-fingerprint with weak `ETag` + `If-None-Match` (`304 Not Modified`), memoized per-`id` gzip buffers (capped at 8 slots per entry), and immediate invalidation when connector profiles or global tool switches change.
+- **Canonical prompt-prefix stability:** `tools/list` sorts core/proxied tools and JSON schema object keys ordinally so prefix-cached LLM prompts remain stable across upstream discovery order changes.
+- **Cross-session file read cache (`ReadVersionCache`):** Caches clean workspace reads per durable connection scope so rotating cloud worker sessions reuse reads while file mutations invalidate affected paths immediately.
+- **Compatibility endpoints & timeouts:** JSON-RPC `notifications/*` return HTTP `202`, `ping` returns `{}`, unsupported methods return `405` with `Allow`, OIDC discovery aliases map cleanly, and HTTP listener keep-alive / header timeouts exceed 60 s (`65 s` / `70 s`).
 - **Response compression:** JSON responses of 1,024 bytes or more are gzip-compressed when `Accept-Encoding: gzip` is present (`Vary: Accept-Encoding`). SSE streams remain uncompressed.
 - **Bounded activity detail:** In-memory activity log structures are depth- and length-bounded before serialization.
 
