@@ -14,6 +14,7 @@ import {
   base64urlSha256,
   buildAuthorizationServerMetadata,
   buildProtectedResourceMetadata,
+  matchesRegisteredRedirectUri,
   normalizeScope,
   resolvedResource,
   safeEqualText,
@@ -95,8 +96,8 @@ export class AevraOAuthService {
     const client = this.repo.getClient(String(input.client_id ?? ''));
     if (!client) throw new Error('unknown OAuth client_id');
     if (input.response_type !== 'code') throw new Error('response_type must be code');
-    if (!client.redirectUris.includes(input.redirect_uri))
-      throw new Error('redirect_uri does not exactly match the registered client');
+    if (!matchesRegisteredRedirectUri(client.redirectUris, input.redirect_uri))
+      throw new Error('redirect_uri does not match the registered client');
     const resource = resolvedResource(input.resource, this.resource);
     if (input.code_challenge_method !== 'S256')
       throw new Error('PKCE code_challenge_method must be S256');

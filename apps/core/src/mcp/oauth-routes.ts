@@ -23,7 +23,10 @@ function isAuthorizationServerMetadata(path: string) {
   return (
     path === '/.well-known/oauth-authorization-server' ||
     path === '/.well-known/oauth-authorization-server/mcp' ||
-    path === '/mcp/.well-known/oauth-authorization-server'
+    path === '/mcp/.well-known/oauth-authorization-server' ||
+    path === '/.well-known/openid-configuration' ||
+    path === '/.well-known/openid-configuration/mcp' ||
+    path === '/mcp/.well-known/openid-configuration'
   );
 }
 
@@ -31,7 +34,9 @@ function isOAuthSurface(path: string) {
   return (
     path.startsWith('/oauth/') ||
     path.startsWith('/.well-known/oauth-') ||
-    path.startsWith('/mcp/.well-known/oauth-')
+    path.startsWith('/mcp/.well-known/oauth-') ||
+    path.startsWith('/.well-known/openid-configuration') ||
+    path.startsWith('/mcp/.well-known/openid-configuration')
   );
 }
 

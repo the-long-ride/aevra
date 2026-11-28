@@ -291,6 +291,7 @@ export async function createCoreRuntime(
               mcpUpstreams,
               systemCapabilities: () => systemCapabilities,
               getMcpDiagnostics: () => mcp?.diagnosticsSnapshot() ?? null,
+              invalidateMcpCache: () => mcp?.invalidateResponseCache(),
               isSafeMode: () => safeMode,
               commandEvaluator: tools.evaluateCommandInput.bind(tools),
               ...usageWiring.admin,

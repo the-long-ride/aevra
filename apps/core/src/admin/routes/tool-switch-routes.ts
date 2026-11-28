@@ -76,6 +76,7 @@ export const handleToolSwitchRoutes: AdminRouteHandler = async (req, res, url, c
   }
   const names = [...new Set<string>(list)].sort();
   context.settings?.set?.(TOOL_SWITCH_SETTING, { names });
+  context.invalidateMcpCache?.();
   context.audit?.append?.({
     actor: 'admin',
     operation: 'tools.switches.update',
