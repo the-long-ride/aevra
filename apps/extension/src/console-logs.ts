@@ -29,9 +29,10 @@ export async function readConsoleLogs(id: number, limit: number): Promise<Browse
     world: 'ISOLATED',
     func: () => undefined,
   });
-  if (!frame?.documentId) return [];
+  if (!frame) return [];
+  const docId = frame.documentId ?? `tab-${id}`;
   return consoleLogs
-    .filter((row) => row.tabId === id && row.documentId === frame.documentId)
+    .filter((row) => row.tabId === id && row.documentId === docId)
     .slice(-Math.max(1, limit))
     .map((row) => ({ ...row.entry }));
 }

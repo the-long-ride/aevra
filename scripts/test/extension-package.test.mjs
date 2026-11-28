@@ -4,6 +4,7 @@ import {
   EXTENSION_ROOT,
   extensionEntries,
   normalizeVersion,
+  packagedFirefoxManifest,
   packagedManifest,
   shipsInExtension,
 } from '../lib/extension-package.mjs';
@@ -133,4 +134,28 @@ test('the packaged manifest rewrites default_popup and packages popup.html', () 
 
   const parsed = JSON.parse(String(entries.find((entry) => entry.name === 'manifest.json').data));
   assert.equal(parsed.action.default_popup, `${EXTENSION_ROOT}/popup.html`);
+});
+
+test('packagedFirefoxManifest converts MV3 background/options, drops debugger, and sets gecko id', () => {
+  const manifest = packagedFirefoxManifest(
+    {
+      ...MANIFEST,
+      permissions: ['tabs', 'debugger', 'storage'],
+    },
+    '1.3.2-rc.1',
+  );
+  assert.equal(manifest.version, '1.3.2');
+  assert.deepEqual(manifest.background, {
+    scripts: [`${EXTENSION_ROOT}/service-worker.js`],
+    type: 'module',
+  });
+  assert.deepEqual(manifest.options_ui, {
+    page: `${EXTENSION_ROOT}/options.html`,
+    open_in_tab: true,
+  });
+  assert.equal('options_page' in manifest, false);
+  assert.deepEqual(manifest.permissions, ['tabs', 'storage']);
+  assert.deepEqual(manifest.browser_specific_settings, {
+    gecko: { id: 'aevra-browser@the-long-ride.dev', strict_min_version: '121.0' },
+  });
 });
