@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_WINDOW_MS, MIN_WINDOW_MS, ZOOM_IN_FACTOR } from './request-activity-geometry';
+import { DEFAULT_WINDOW_MS } from './request-activity-geometry';
 import { useRequestActivityViewport } from './use-request-activity-viewport';
 
 describe('useRequestActivityViewport', () => {

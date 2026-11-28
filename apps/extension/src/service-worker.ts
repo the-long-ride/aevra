@@ -26,11 +26,11 @@ export function startServiceWorker(): ExtensionRpc {
       sendResponse?: (response?: unknown) => void,
     ) => {
       if (message?.type === 'aevra:console') {
-        // Only Chrome's top-frame sender identity is authoritative; page payload is not.
-        if (sender?.tab?.id !== undefined && sender.frameId === 0 && sender.documentId)
+        // Only the browser's top-frame sender identity is authoritative; fall back to tab id when Firefox omits documentId.
+        if (sender?.tab?.id !== undefined && sender.frameId === 0)
           recordConsoleLog(String(message.text ?? ''), String(message.level ?? 'log'), {
             tabId: sender.tab.id,
-            documentId: sender.documentId,
+            documentId: sender.documentId ?? `tab-${sender.tab.id}`,
           });
       }
       if (message?.type === 'aevra:paired' || message?.type === 'aevra:connect') {

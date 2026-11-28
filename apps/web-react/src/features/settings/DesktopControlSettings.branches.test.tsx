@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogProvider } from '../../components/Dialog';
 import { requestJson } from '../../services/api-client';
 import {
-  CUSTOM_APPS_STORAGE_KEY,
   DesktopControlSettings,
   type AppCatalogRow,
   type DesktopAppsLoadResult,

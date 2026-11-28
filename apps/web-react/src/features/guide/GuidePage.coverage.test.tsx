@@ -1,12 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installApiFixtures } from '../../test/api-fixtures';
 import { GuidePage } from './GuidePage';
 
 describe('GuidePage coverage', () => {
-  const writeText = vi.fn();
-
   beforeEach(() => {});
 
   it('renders rich markdown tokens and code fences', async () => {

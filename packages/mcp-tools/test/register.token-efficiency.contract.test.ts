@@ -42,6 +42,43 @@ test('tools/list keeps upstream tools when the upstream group is on', async () =
   assert.ok(response.result.tools.some((t: any) => t.name === 'github__search'));
 });
 
+test('per-connector overrides include globally disabled or off-group tools and hide disabledTools', async () => {
+  const withGlobal = {
+    ...service,
+    disabledToolNames: () => new Set(['git_status']),
+  } as any;
+  const list: any = await handleJsonRpc(withGlobal, 's1', rpc('tools/list'), undefined, {
+    profile: {
+      toolGroups: ['files'],
+      enabledTools: ['git_status', 'github__search'],
+      disabledTools: ['file_list'],
+    },
+  });
+  const names = list.result.tools.map((t: any) => t.name);
+  assert.ok(names.includes('git_status'));
+  assert.ok(names.includes('github__search'));
+  assert.ok(!names.includes('file_list'));
+
+  const allowed: any = await handleJsonRpc(
+    withGlobal,
+    's1',
+    rpc('tools/call', { name: 'git_status', arguments: {} }),
+    undefined,
+    { profile: { toolGroups: ['files'], enabledTools: ['git_status'] } },
+  );
+  assert.notEqual(allowed.result.isError, true);
+
+  const blocked: any = await handleJsonRpc(
+    withGlobal,
+    's1',
+    rpc('tools/call', { name: 'file_list', arguments: {} }),
+    undefined,
+    { profile: { toolGroups: ['files'], disabledTools: ['file_list'] } },
+  );
+  assert.equal(blocked.result.isError, true);
+  assert.match(blocked.result.content[0].text, /turned off for this connector/);
+});
+
 test('a call to a disabled group is a tool error, not a transport error', async () => {
   const response: any = await handleJsonRpc(
     service,

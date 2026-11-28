@@ -14,16 +14,21 @@ import {
   modernDiscoverResult,
   validateModernRequest,
 } from './modern-protocol.js';
+import {
+  estimatedTokens,
+  resolveMetadataCacheKey,
+  sendCachedJsonRpcResponse,
+  type McpResponseCache,
+} from './response-cache.js';
+import { isJsonRpcNotification, sendAcceptedNotification } from './transport-policy.js';
 
 interface ModernRuntime {
   sessions: any;
   service: any;
 }
-
 export interface McpHookEmitter {
   emit(event: string, context: Record<string, unknown>, payload: unknown): Promise<any> | any;
 }
-
 interface ModernRuntimeDependencies {
   /** Honor forwarded client-IP headers because a trusted proxy was declared. */
   trustForwardedClientIp?: boolean;
@@ -36,13 +41,12 @@ interface ModernRuntimeDependencies {
   connectorProfile?: ((actor: string) => ConnectorProfile | undefined) | undefined;
   /** Per-actor text for the connect handshake, e.g. the connector notes notice. */
   connectNotice?: ((actor: string) => string | null) | undefined;
+  responseCache?: McpResponseCache | undefined;
 }
-
 function runtimeHooks(deps: ModernRuntimeDependencies): McpHookEmitter | undefined {
   const service = deps.runtime.service as any;
   return deps.hooks ?? service?.hooks ?? service?.inner?.hooks;
 }
-
 async function emitHook(
   hooks: McpHookEmitter | undefined,
   event: string,
@@ -60,13 +64,11 @@ async function emitHook(
     ? result.payload
     : payload;
 }
-
 interface ResponseDelivery {
   req: IncomingMessage;
   /** Receives the final serialized body once the before_response hook has run. */
   onBody: (body: string) => void;
 }
-
 async function sendHookedResponse(
   res: ServerResponse,
   hooks: McpHookEmitter | undefined,
@@ -115,16 +117,36 @@ export async function handleModernRuntimeRequest(
     }
     throw error;
   }
-
+  if (isJsonRpcNotification(body)) {
+    sendAcceptedNotification(res);
+    return;
+  }
   if (body?.method === 'server/discover') {
+    const notice = deps.connectNotice?.(identity.actor);
+    const cacheKey = deps.responseCache
+      ? await resolveMetadataCacheKey({
+          mode: 'modern',
+          method: 'server/discover',
+          protocolVersion: MODERN_PROTOCOL_VERSION,
+          actor: identity.actor,
+          issuer: deps.oauth?.issuer,
+          connectNotice: notice,
+        })
+      : null;
+    if (cacheKey && deps.responseCache && !hooks) {
+      const entry =
+        deps.responseCache.get(cacheKey) ??
+        deps.responseCache.set(cacheKey, modernDiscoverResult(deps.oauth?.issuer, notice));
+      await sendCachedJsonRpcResponse(req, res, deps.responseCache, entry, body.id);
+      return;
+    }
     await sendHookedResponse(res, hooks, context, 200, {
       jsonrpc: '2.0',
       id: body.id ?? null,
-      result: modernDiscoverResult(deps.oauth?.issuer, deps.connectNotice?.(identity.actor)),
+      result: modernDiscoverResult(deps.oauth?.issuer, notice),
     });
     return;
   }
-
   const clientIp = remoteIp(req, deps.trustForwardedClientIp === true);
   const resolution = deps.runtime.sessions.getOrCreateForIdentity?.(identity, clientIp);
   const session = resolution?.session ?? deps.runtime.sessions.create(identity, clientIp);
@@ -142,12 +164,10 @@ export async function handleModernRuntimeRequest(
   } else {
     await emitHook(hooks, 'session_reconnect', context, hookPayload);
   }
-
   deps.runtime.sessions.touch?.(session.id);
   deps.diagnostics.recordIdentity(identity.actor, session.id);
   if (body?.method === 'tools/call')
     deps.diagnostics.recordToolCall(body?.params?.name, session.id);
-
   const input = body?.method === 'tools/call' ? body?.params?.arguments : body?.params;
   const activity = deps.activity.begin(
     identity.actor,
@@ -159,14 +179,64 @@ export async function handleModernRuntimeRequest(
   const usage = deps.usage;
   const token = usage?.begin(identity.actor, body?.method, body?.params?.name, input);
   let savedTokens = 0;
+  const profile = deps.connectorProfile?.(identity.actor);
   try {
+    const cacheKey = deps.responseCache
+      ? await resolveMetadataCacheKey({
+          mode: 'modern',
+          method: String(body?.method ?? ''),
+          protocolVersion: MODERN_PROTOCOL_VERSION,
+          actor: identity.actor,
+          profile,
+          service: deps.runtime.service,
+        })
+      : null;
+    const cached = cacheKey ? deps.responseCache!.get(cacheKey) : null;
+    if (cached) {
+      if (!hooks) {
+        await sendCachedJsonRpcResponse(
+          req,
+          res,
+          deps.responseCache!,
+          cached,
+          body?.id,
+          (text, notMod) => {
+            deps.activity.finish(
+              activity,
+              notMod
+                ? { notModified: true, etag: cached.etag }
+                : { jsonrpc: '2.0', id: body?.id ?? null, result: cached.result },
+            );
+            if (usage && token) {
+              usage.finish(token, text, {
+                savedTokens: notMod ? estimatedTokens(notMod) : savedTokens,
+                failed: false,
+              });
+            }
+          },
+        );
+        return;
+      }
+
+      const rpcResult = { jsonrpc: '2.0', id: body?.id ?? null, result: cached.result };
+      res.setHeader('etag', cached.etag);
+      deps.activity.finish(activity, rpcResult);
+      await sendHookedResponse(res, hooks, context, 200, rpcResult, {
+        req,
+        onBody: (text) => {
+          if (usage && token) usage.finish(token, text, { savedTokens, failed: false });
+        },
+      });
+      return;
+    }
+
     const raw = await handleJsonRpc(
       deps.runtime.service,
       session.id,
       body,
       MODERN_PROTOCOL_VERSION,
       {
-        profile: deps.connectorProfile?.(identity.actor),
+        profile,
         onSaved: (_chars, tokens) => {
           savedTokens += tokens;
         },
@@ -174,6 +244,36 @@ export async function handleModernRuntimeRequest(
     );
     const result = decorateModernResult(raw, body?.method, deps.oauth?.issuer, body?.params?.name);
     deps.activity.finish(activity, result);
+
+    if (
+      cacheKey &&
+      deps.responseCache &&
+      result?.result &&
+      !result.error &&
+      !result.result?.isError
+    ) {
+      const entry = deps.responseCache.set(cacheKey, result.result);
+      if (!hooks) {
+        await sendCachedJsonRpcResponse(
+          req,
+          res,
+          deps.responseCache,
+          entry,
+          body?.id,
+          (text, notMod) => {
+            if (usage && token) {
+              usage.finish(token, text, {
+                savedTokens: notMod ? estimatedTokens(notMod) : savedTokens,
+                failed: false,
+              });
+            }
+          },
+        );
+        return;
+      }
+      res.setHeader('etag', entry.etag);
+    }
+
     await sendHookedResponse(res, hooks, context, 200, result, {
       req,
       onBody: (text) => {

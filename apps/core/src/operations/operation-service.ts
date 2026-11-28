@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ReadVersionCache } from './read-version-cache.js';
+import { readScopeKey, type ReadVersionCache } from './read-version-cache.js';
 import type { WorkspaceService } from '../workspaces/workspace-service.js';
 import type { SessionManager } from '../sessions/session-manager.js';
 import type { WorkerGateway } from '../../../../packages/mcp-tools/src/service.js';
@@ -105,8 +105,15 @@ export class OperationService {
     }
     const cur = current.value as any;
     let content = input.content;
+    const scopeKey = readScopeKey(this.sessions.connectionIdentity?.(sessionId));
     if (input.expectedHash && input.expectedHash !== cur.hash) {
-      const base = this.reads.get(sessionId, lease.workspaceId, cur.path, input.expectedHash);
+      const base = this.reads.get(
+        sessionId,
+        lease.workspaceId,
+        cur.path,
+        input.expectedHash,
+        scopeKey,
+      );
       if (!base) {
         throw Object.assign(new Error('Stale write base unavailable'), {
           code: 'WRITE_CONFLICT',
@@ -170,6 +177,17 @@ export class OperationService {
         metadata: { autoMerged: content !== input.content },
       } as any);
       this.operations.updateState(operationId, 'SUCCEEDED', result.value);
+      const targetPath = cur.path || input.path;
+      this.reads?.invalidatePath?.(lease.workspaceId, targetPath);
+      this.reads?.put?.({
+        sessionId,
+        workspaceId: lease.workspaceId,
+        path: targetPath,
+        hash: afterHash,
+        content,
+        storedAt: Date.now(),
+        ...(scopeKey ? { scopeKey } : {}),
+      });
       this.audit.append({
         sessionId,
         workspaceId: lease.workspaceId,
@@ -223,11 +241,13 @@ export class OperationService {
     authorization?: AuthorizedCapabilityContext,
   ) {
     const lease = this.requiredLease(sessionId, 'files.write', authorization);
+    const scopeKey = readScopeKey(this.sessions.connectionIdentity?.(sessionId));
     return patchFileMutation(
       {
         workspaces: this.workspaces,
         worker: this.worker,
         reads: this.reads,
+        ...(scopeKey ? { scopeKey } : {}),
       },
       sessionId,
       lease,

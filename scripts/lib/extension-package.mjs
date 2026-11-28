@@ -54,6 +54,36 @@ export function packagedManifest(manifest, version) {
   return packaged;
 }
 
+/**
+ * Rewrites the packaged MV3 manifest for Firefox 121+: uses `background.scripts`,
+ * `options_ui`, strips Chromium-only `debugger`, and adds Gecko metadata.
+ */
+export function packagedFirefoxManifest(manifest, version) {
+  const base = packagedManifest(manifest, version);
+  const out = {
+    ...base,
+    manifest_version: 3,
+    options_ui: { page: base.options_page, open_in_tab: true },
+    browser_specific_settings: {
+      gecko: {
+        id: 'aevra-browser@the-long-ride.dev',
+        strict_min_version: '121.0',
+      },
+    },
+  };
+  delete out.options_page;
+  if (base.background?.service_worker) {
+    out.background = {
+      scripts: [base.background.service_worker],
+      ...(base.background.type ? { type: base.background.type } : {}),
+    };
+  }
+  if (Array.isArray(base.permissions)) {
+    out.permissions = base.permissions.filter((perm) => perm !== 'debugger');
+  }
+  return out;
+}
+
 /** Test builds must never ship: they carry the fixtures and the assertions. */
 export function shipsInExtension(name) {
   return name.endsWith('.js') && !name.endsWith('.test.js');

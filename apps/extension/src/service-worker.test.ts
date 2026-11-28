@@ -141,6 +141,22 @@ describe('service worker wiring', () => {
     expect(entries.at(-1)!.text).toBe('page said something');
   });
 
+  it('falls back cleanly when Firefox omits documentId in console sender and executeScript', async () => {
+    const { startServiceWorker } = await import('./service-worker');
+    const { createChromeBridge } = await import('./bridge');
+    startServiceWorker();
+    (globalThis as any).chrome.scripting = {
+      executeScript: async () => [{}],
+    };
+    registered.message![0]!(
+      { type: 'aevra:console', text: 'firefox log', level: 'warn' },
+      { tab: { id: 1 }, frameId: 0 },
+    );
+    const entries = await createChromeBridge().logs('console', 10, '1');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ kind: 'console', level: 'warn', text: 'firefox log' });
+  });
+
   it('ignores an unrecognised runtime message', async () => {
     const { startServiceWorker } = await import('./service-worker');
     // Importing the module already starts one worker, as it does in Chrome.

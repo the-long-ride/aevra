@@ -1,6 +1,6 @@
 # Aevra Software Specs
 
-For engineers and AI agents. Each file answers one question in ≤ 2 minutes. Verified against `1.3.2`.
+For engineers and AI agents. Each file answers one question in ≤ 2 minutes. Verified against `1.3.3`.
 
 | #   | File                                                           | Answers the question                                      |
 | --- | -------------------------------------------------------------- | --------------------------------------------------------- |

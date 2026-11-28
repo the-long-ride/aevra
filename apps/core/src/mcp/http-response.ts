@@ -4,6 +4,7 @@ import { gzip } from 'node:zlib';
 
 const gzipAsync = promisify(gzip);
 const GZIP_MIN_BYTES = 1024;
+const MAX_GZIP_SLOTS = 8;
 /** Default request-body cap for every MCP and OAuth route. */
 export const MCP_BODY_BYTES = 1024 * 1024;
 /** Extra bytes read (not stored) past the cap so the client can still receive its 413. */
@@ -59,10 +60,10 @@ export async function readOAuthParams(req: IncomingMessage) {
 
 export function applyOAuthCors(res: ServerResponse) {
   res.setHeader('access-control-allow-origin', '*');
-  res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
+  res.setHeader('access-control-allow-methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader(
     'access-control-allow-headers',
-    'Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-Id',
+    'Authorization, Content-Type, Accept, MCP-Protocol-Version, MCP-Session-Id, Mcp-Method, Mcp-Name, If-None-Match, Last-Event-ID',
   );
   res.setHeader('access-control-expose-headers', 'WWW-Authenticate, MCP-Session-Id');
   res.setHeader('access-control-max-age', '86400');
@@ -87,25 +88,56 @@ export function acceptsGzip(req: HeaderSource): boolean {
   });
 }
 
+export interface GzipResponseCacheSlot {
+  key: string;
+  map: Map<string, Buffer>;
+}
+
 /**
  * Sends an already-serialized JSON body. Large bodies are gzipped when the
- * client asks for it; the body is compressed off the event loop. Never use
- * this for SSE streams.
+ * client asks for it; cached compressed buffers avoid re-gzipping identical
+ * metadata responses across rotating sessions. Never use this for SSE streams.
  */
+export async function sendPrecompressedJsonBody(
+  res: ServerResponse,
+  status: number,
+  body: string,
+  req?: HeaderSource,
+  gzipSlot?: GzipResponseCacheSlot,
+): Promise<void> {
+  const compress =
+    req !== undefined && Buffer.byteLength(body) >= GZIP_MIN_BYTES && acceptsGzip(req);
+  let payload: string | Buffer = body;
+  if (compress) {
+    const cached = gzipSlot?.map.get(gzipSlot.key);
+    if (cached) {
+      payload = cached;
+    } else {
+      const zipped = await gzipAsync(body);
+      if (gzipSlot) {
+        if (gzipSlot.map.size >= MAX_GZIP_SLOTS) {
+          const oldest = gzipSlot.map.keys().next().value;
+          if (oldest !== undefined) gzipSlot.map.delete(oldest);
+        }
+        gzipSlot.map.set(gzipSlot.key, zipped);
+      }
+      payload = zipped;
+    }
+  }
+  res.statusCode = status;
+  res.setHeader('content-type', 'application/json');
+  if (req) res.setHeader('vary', 'accept-encoding');
+  if (compress) res.setHeader('content-encoding', 'gzip');
+  res.end(payload);
+}
+
 export async function sendJsonBody(
   res: ServerResponse,
   status: number,
   body: string,
   req?: HeaderSource,
 ): Promise<void> {
-  const compress =
-    req !== undefined && Buffer.byteLength(body) >= GZIP_MIN_BYTES && acceptsGzip(req);
-  const payload = compress ? await gzipAsync(body) : body;
-  res.statusCode = status;
-  res.setHeader('content-type', 'application/json');
-  if (req) res.setHeader('vary', 'accept-encoding');
-  if (compress) res.setHeader('content-encoding', 'gzip');
-  res.end(payload);
+  return sendPrecompressedJsonBody(res, status, body, req);
 }
 
 export function sendHtml(res: ServerResponse, status: number, html: string) {

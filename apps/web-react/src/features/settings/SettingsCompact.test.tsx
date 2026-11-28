@@ -121,7 +121,7 @@ test('advanced execution settings are collapsed and keep awake uses compact cont
 test('handles command-family override submission, error, and removal', async () => {
   const user = userEvent.setup();
   const onChanged = vi.fn().mockResolvedValue(undefined);
-  const fetchMock = installApiFixtures({
+  installApiFixtures({
     mutationResponses: {
       'PATCH /api/policy/command-families': new Response(
         JSON.stringify({ error: { message: 'Invalid family pattern' } }),

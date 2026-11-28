@@ -1,4 +1,9 @@
-import type { ConnectorProfilesResponse, ResultFormat, ToolGroup } from '@aevra/admin-contracts';
+import type {
+  ConnectorProfilesResponse,
+  ResultFormat,
+  ToolGroup,
+  ToolSwitchEntry,
+} from '@aevra/admin-contracts';
 import { useEffect, useState } from 'react';
 import { Dropdown } from '../../components/Dropdown';
 import { Switch } from '../../components/Switch';
@@ -7,6 +12,8 @@ import {
   fetchConnectorProfiles,
   saveConnectorProfile,
 } from '../../services/connector-profile-service';
+import { fetchToolSwitches } from '../../services/tool-switch-service';
+import { ConnectionToolOverrides } from './ConnectionToolOverrides';
 import { formatTokens } from './token-format';
 
 const FORMAT_OPTIONS: ReadonlyArray<{ value: ResultFormat; label: string }> = [
@@ -26,20 +33,26 @@ function GroupLabel({ name, hint }: { name: string; hint: string }) {
 
 export function ConnectionToolSurface({ actor }: { actor: string }) {
   const [info, setInfo] = useState<ConnectorProfilesResponse>();
+  const [availableTools, setAvailableTools] = useState<ToolSwitchEntry[]>();
   const [groups, setGroups] = useState<ToolGroup[]>([]);
   const [format, setFormat] = useState<ResultFormat>('both');
+  const [enabledTools, setEnabledTools] = useState<string[]>([]);
+  const [disabledTools, setDisabledTools] = useState<string[]>([]);
   const [state, setState] = useState<'idle' | 'saving' | 'error'>('idle');
   const { toast, success, error } = useToast();
 
   useEffect(() => {
     let live = true;
-    fetchConnectorProfiles()
-      .then((loaded) => {
+    Promise.all([fetchConnectorProfiles(), fetchToolSwitches().catch(() => undefined)])
+      .then(([loaded, toolCatalog]) => {
         if (!live) return;
         const entry = loaded.entries.find((item) => item.actor === actor);
         setInfo(loaded);
+        setAvailableTools(toolCatalog?.tools);
         setGroups(entry?.profile.toolGroups ?? loaded.groups);
         setFormat(entry?.profile.resultFormat ?? 'both');
+        setEnabledTools(entry?.profile.enabledTools ?? []);
+        setDisabledTools(entry?.profile.disabledTools ?? []);
       })
       .catch(() => {
         if (live) setState('error');
@@ -71,6 +84,8 @@ export function ConnectionToolSurface({ actor }: { actor: string }) {
       await saveConnectorProfile(actor, {
         toolGroups: info.groups.filter((group) => groups.includes(group)),
         resultFormat: format,
+        ...(enabledTools.length ? { enabledTools } : {}),
+        ...(disabledTools.length ? { disabledTools } : {}),
       });
       success('Saved. Applies the next time this client lists tools.');
     } catch {
@@ -147,6 +162,18 @@ export function ConnectionToolSurface({ actor }: { actor: string }) {
           Save tool surface
         </button>
       </div>
+      {availableTools?.length ? (
+        <ConnectionToolOverrides
+          tools={availableTools}
+          groups={groups}
+          enabledTools={enabledTools}
+          disabledTools={disabledTools}
+          onChange={(next) => {
+            setEnabledTools(next.enabledTools);
+            setDisabledTools(next.disabledTools);
+          }}
+        />
+      ) : null}
       {format === 'structured' && (
         <p className="token-usage-note">
           Some clients ignore structured content. Use this only if yours reads it.

@@ -51,6 +51,10 @@ test('parse rejects unknown groups, core, formats, keys and shapes with a 400', 
     { toolGroups: 'files' },
     { resultFormat: 'xml' },
     { other: 1 },
+    { enabledTools: 'git_status' },
+    { disabledTools: ['aevra_status'] },
+    { enabledTools: ['bad name!'] },
+    { enabledTools: ['git_status'], disabledTools: ['git_status'] },
     [],
     'x',
     null,
@@ -59,6 +63,20 @@ test('parse rejects unknown groups, core, formats, keys and shapes with a 400', 
     assert.equal(error.status, 400);
     assert.equal(error.code, 'INVALID_CONNECTOR_PROFILE');
   }
+});
+
+test('parse normalizes, deduplicates, and silently drops locked core tools from enabledTools', () => {
+  assert.deepEqual(
+    parseConnectorProfile({
+      enabledTools: ['git_log', 'aevra_status', 'git_log', 'browser_open'],
+      disabledTools: ['shell_run', 'shell_run'],
+    }),
+    {
+      enabledTools: ['browser_open', 'git_log'],
+      disabledTools: ['shell_run'],
+    },
+  );
+  assert.deepEqual(parseConnectorProfile({ enabledTools: ['aevra_status'] }), {});
 });
 
 function open() {
@@ -111,5 +129,10 @@ test('one bad stored entry is skipped and the rest kept', () => {
   const profiles = new ConnectorProfileStore(settings);
   assert.equal(profiles.get('connector:bad'), undefined);
   assert.deepEqual(profiles.get('connector:good'), { resultFormat: 'text' });
+  profiles.set('connector:good', { enabledTools: ['git_status'], disabledTools: ['git_log'] });
+  assert.deepEqual(profiles.get('connector:good'), {
+    enabledTools: ['git_status'],
+    disabledTools: ['git_log'],
+  });
   db.close();
 });

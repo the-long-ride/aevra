@@ -1,6 +1,6 @@
 # 02 — Security Model
 
-**Audience:** engineers & AI agents · **Scope:** admission, sessions, authority · **Verified against:** `1.3.2`
+**Audience:** engineers & AI agents · **Scope:** admission, sessions, authority · **Verified against:** `1.3.3`
 
 Security is two questions: **who gets in** (admission) and **what may they do** (authority). They never mix.
 
@@ -17,7 +17,7 @@ The `/mcp/<token>` form is **deprecated**: proxies, CDNs, and error pages log re
 
 **Request metadata is never a trust source by default.** Forwarded client-IP headers (`cf-connecting-ip`, `true-client-ip`, `x-real-ip`) are stripped by the public gateway and ignored by `remoteIp`, because rate limiting and the audit trail key on that address. Setting `exposure.trustedProxyClientIp` declares that an upstream proxy overwrites them and makes them believable again; routing headers (`x-forwarded-*`, `forwarded`) and the gateway trust headers stay stripped regardless. Leaving it off behind a proxy is safe against spoofing but collapses every remote client onto the gateway's loopback address, so they share one throttle key — stricter, but a denial-of-service surface, since one caller can lock the admin login for everyone. With it on, the Admin server believes a forwarded address only for a request that also carries the gateway trust secret from a loopback peer, and only when the value parses as an IP; anything else falls back to the peer address. Forwarded host/proto headers likewise never create Admin-origin trust. Rate-limit state is bounded by LRU eviction so key cycling cannot exhaust memory.
 
-Dynamic client registration is open by design but bounded: `client_name` is stripped of control characters and capped at 80 characters before it can reach an approval prompt, and registration is refused past 50 clients.
+Dynamic client registration is open by design but bounded: `client_name` is stripped of control characters and capped at 80 characters before it can reach an approval prompt, and registration is refused past 50 clients. Redirect URIs reject embedded credentials and match strictly, except bare origin trailing-slash normalization on loopback / Google OAuth relay hosts (`oauth-redirect*.googleusercontent.com`) and `/r/<binding>` relay paths when registered for those hosts.
 
 ## Sessions, leases, and connection continuity
 

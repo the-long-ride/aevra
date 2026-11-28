@@ -5,9 +5,13 @@ import { ConnectionToolSurface } from './ConnectionToolSurface';
 
 const fetchConnectorProfiles = vi.fn();
 const saveConnectorProfile = vi.fn();
+const fetchToolSwitches = vi.fn();
 vi.mock('../../services/connector-profile-service', () => ({
   fetchConnectorProfiles: () => fetchConnectorProfiles(),
   saveConnectorProfile: (...args: unknown[]) => saveConnectorProfile(...args),
+}));
+vi.mock('../../services/tool-switch-service', () => ({
+  fetchToolSwitches: () => fetchToolSwitches(),
 }));
 
 const GROUPS = [
@@ -40,6 +44,37 @@ const response = (profile = {}) => ({
 
 beforeEach(() => {
   fetchConnectorProfiles.mockReset().mockResolvedValue(response());
+  fetchToolSwitches.mockReset().mockResolvedValue({
+    tools: [
+      {
+        name: 'aevra_status',
+        group: 'core',
+        source: 'aevra',
+        description: 'Status',
+        enabled: true,
+        available: true,
+        locked: true,
+      },
+      {
+        name: 'git_status',
+        group: 'git',
+        source: 'aevra',
+        description: 'Git status',
+        enabled: false,
+        available: false,
+        locked: false,
+      },
+      {
+        name: 'file_list',
+        group: 'files',
+        source: 'aevra',
+        description: 'List files',
+        enabled: true,
+        available: true,
+        locked: false,
+      },
+    ],
+  });
   saveConnectorProfile
     .mockReset()
     .mockImplementation(async (actor, profile) => ({ actor, profile }));
@@ -90,5 +125,33 @@ describe('ConnectionToolSurface', () => {
     await userEvent.click(await screen.findByRole('switch', { name: /git/i }));
     await userEvent.click(screen.getByRole('button', { name: /save tool surface/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not save/i);
+  });
+
+  it('supports per-tool overrides that win over global Settings > Tools and reset', async () => {
+    render(<ConnectionToolSurface actor="oauth:Beta" />);
+    await userEvent.click(await screen.findByRole('button', { name: /per-tool overrides/i }));
+    const gitOverride = screen.getByRole('switch', { name: 'Tool override git_status' });
+    const fileOverride = screen.getByRole('switch', { name: 'Tool override file_list' });
+    expect(gitOverride).not.toBeChecked();
+    expect(fileOverride).toBeChecked();
+
+    await userEvent.click(gitOverride);
+    await userEvent.click(fileOverride);
+    expect(screen.getAllByText('Overrides global')).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole('button', { name: /save tool surface/i }));
+    await waitFor(() => expect(saveConnectorProfile).toHaveBeenCalledTimes(1));
+    expect(saveConnectorProfile.mock.calls[0]![1]).toMatchObject({
+      enabledTools: ['git_status'],
+      disabledTools: ['file_list'],
+    });
+
+    await userEvent.type(screen.getByPlaceholderText('Search tool names'), 'git');
+    expect(
+      screen.queryByRole('switch', { name: 'Tool override file_list' }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /reset overrides/i }));
+    expect(screen.queryByText('Overrides global')).not.toBeInTheDocument();
   });
 });

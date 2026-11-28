@@ -1,4 +1,5 @@
 import { estimateTokens } from '../../protocol/src/token-estimate.js';
+import { canonicalizeValue } from './canonical-json.js';
 import { toolDefinitions } from './registry.js';
 import { isGroupEnabled, TOOL_GROUPS, toolGroupOf, type ToolGroup } from './tool-groups.js';
 
@@ -52,7 +53,7 @@ function compactTool(tool: AdvertisedTool): AdvertisedTool {
   }
   if (Object.keys(annotations).length) compact.annotations = annotations;
   else delete compact.annotations;
-  return compact as AdvertisedTool;
+  return canonicalizeValue(compact) as AdvertisedTool;
 }
 
 let cache: AdvertisedTool[] | undefined;

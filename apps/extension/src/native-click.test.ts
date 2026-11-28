@@ -70,6 +70,41 @@ describe('withDebuggerViewport', () => {
     ).rejects.toMatchObject({ code: 'BROWSER_UNAVAILABLE' });
     expect(calls.at(-1)).toEqual(['detach', { tabId: 9 }]);
   });
+
+  it('runs work without debugger attach/detach on Firefox (no chrome.debugger)', async () => {
+    installChrome();
+    delete (globalThis as any).chrome.debugger;
+    const out = await nativeInput.withDebuggerViewport(9, async (isLive) => {
+      expect(isLive()).toBe(true);
+      return 'firefox-ok';
+    });
+    expect(out).toBe('firefox-ok');
+
+    let cancelled = false;
+    await expect(
+      nativeInput.withDebuggerViewport(
+        9,
+        async () => {
+          cancelled = true;
+          return 'late';
+        },
+        () => cancelled,
+      ),
+    ).rejects.toMatchObject({ code: 'BROWSER_UNAVAILABLE' });
+  });
+
+  it('rejects native coordinate click/drag cleanly on Firefox (no chrome.debugger)', async () => {
+    installChrome();
+    delete (globalThis as any).chrome.debugger;
+    await expect(dispatchNativeClick(9, { x: 10, y: 20 })).rejects.toMatchObject({
+      code: 'BROWSER_NATIVE_INPUT_UNAVAILABLE',
+    });
+    await expect(
+      nativeInput.dispatchNativeDrag(9, { x: 10, y: 20 }, { x: 50, y: 60 }),
+    ).rejects.toMatchObject({
+      code: 'BROWSER_NATIVE_INPUT_UNAVAILABLE',
+    });
+  });
 });
 
 describe('dispatchNativeDrag', () => {

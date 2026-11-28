@@ -1,3 +1,4 @@
+import { readScopeKey } from '../../../apps/core/src/operations/read-version-cache.js';
 import type { Capability, RiskTier } from '../../protocol/src/index.js';
 import type { WorkerOperation } from '../../protocol/src/worker.js';
 import {
@@ -333,6 +334,7 @@ async function readTool(
   if (sensitivity === 'NORMAL') {
     // Stores value.content (raw), not the masked/marked return value, so file_patch
     // merge bases stay byte-exact.
+    const scopeKey = readScopeKey(context.sessions.connectionIdentity?.(sessionId));
     context.reads.put({
       sessionId,
       workspaceId: lease.workspaceId,
@@ -340,6 +342,7 @@ async function readTool(
       hash: value.hash,
       content: value.content,
       storedAt: Date.now(),
+      ...(scopeKey ? { scopeKey } : {}),
     });
   }
   return markUntrusted({ ...value, path: String(args.path ?? value.path), content, sensitivity });

@@ -53,7 +53,7 @@ export async function resolveMcpIdentity(
       return null;
     }
     if (outcome.kind === 'admitted') return outcome.identity;
-    unauthorized(res, options.oauth);
+    unauthorized(res, options.oauth, true);
     return null;
   }
 
@@ -89,7 +89,7 @@ export async function resolveMcpIdentity(
       }
       if (outcome.kind === 'admitted') return outcome.identity;
       if (hasLookup) {
-        unauthorized(res, options.oauth);
+        unauthorized(res, options.oauth, true);
         return null;
       }
     }
@@ -104,21 +104,23 @@ export async function resolveMcpIdentity(
       }
     }
 
-    unauthorized(res, options.oauth);
+    unauthorized(res, options.oauth, true);
     return null;
   }
 
   if (options.plainMcpEnabled === false) {
-    unauthorized(res, options.oauth);
+    unauthorized(res, options.oauth, false);
     return null;
   }
 
   try {
-    return await (options.verifier ?? new RejectingIdentityVerifier()).verifyRequest(req);
+    const verified = await (options.verifier ?? new RejectingIdentityVerifier()).verifyRequest(req);
+    if (verified) return verified;
   } catch {
-    unauthorized(res, options.oauth);
-    return null;
+    // Fall through to uniform 401 challenge below.
   }
+  unauthorized(res, options.oauth, false);
+  return null;
 }
 
 async function verifyConnector(
@@ -130,14 +132,16 @@ async function verifyConnector(
   return connectors.verify(token, ip);
 }
 
-function unauthorized(res: ServerResponse, oauth?: AevraOAuthService) {
+function unauthorized(res: ServerResponse, oauth?: AevraOAuthService, tokenPresented = false) {
   applyOAuthCors(res);
   if (oauth) {
     const metadata = `${oauth.issuer}/.well-known/oauth-protected-resource/mcp`;
-    res.setHeader(
-      'www-authenticate',
-      `Bearer error="invalid_token", resource_metadata="${metadata}", scope="mcp offline_access"`,
-    );
+    const parts = [
+      tokenPresented ? 'error="invalid_token"' : undefined,
+      `resource_metadata="${metadata}"`,
+      'scope="mcp offline_access"',
+    ].filter(Boolean);
+    res.setHeader('www-authenticate', `Bearer ${parts.join(', ')}`);
   }
   sendJson(res, 401, { error: 'unauthorized' });
 }

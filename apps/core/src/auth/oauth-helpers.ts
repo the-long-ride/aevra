@@ -21,6 +21,12 @@ function isLoopbackHost(hostname: string) {
   );
 }
 
+const GOOGLE_OAUTH_RELAY_HOSTS: ReadonlySet<string> = new Set([
+  'oauth-redirect.googleusercontent.com',
+  'oauth-redirect-sandbox.googleusercontent.com',
+  'oauth-redirect-test.googleusercontent.com',
+]);
+
 export function validateRedirectUri(value: string) {
   let url: URL;
   try {
@@ -29,9 +35,64 @@ export function validateRedirectUri(value: string) {
     throw new Error('redirect_uri must be an absolute URL');
   }
   if (url.hash) throw new Error('redirect_uri must not contain a fragment');
+  if (url.username || url.password) {
+    throw new Error('redirect_uri must not contain credentials');
+  }
   if (url.protocol === 'https:') return value;
   if (url.protocol === 'http:' && isLoopbackHost(url.hostname)) return value;
   throw new Error('redirect_uri must use HTTPS or localhost HTTP');
+}
+
+/**
+ * Checks whether `requestedUri` matches one of the client's registered URIs.
+ * In addition to exact matching, allows bare HTTPS origin trailing-slash
+ * normalization and Gemini Web's Google OAuth relay `/r/<binding>` path when
+ * DCR registered the bare relay origin.
+ */
+export function matchesRegisteredRedirectUri(
+  registeredUris: readonly string[],
+  requestedUri: string,
+): boolean {
+  if (registeredUris.includes(requestedUri)) return true;
+  let reqUrl: URL;
+  try {
+    validateRedirectUri(requestedUri);
+    reqUrl = new URL(requestedUri);
+  } catch {
+    return false;
+  }
+  for (const reg of registeredUris) {
+    let regUrl: URL;
+    try {
+      regUrl = new URL(reg);
+    } catch {
+      continue;
+    }
+    if (
+      (isLoopbackHost(reqUrl.hostname) || GOOGLE_OAUTH_RELAY_HOSTS.has(reqUrl.hostname)) &&
+      reqUrl.origin === regUrl.origin &&
+      reqUrl.pathname === '/' &&
+      regUrl.pathname === '/' &&
+      !reqUrl.search &&
+      !regUrl.search
+    ) {
+      return true;
+    }
+    if (
+      regUrl.protocol === 'https:' &&
+      GOOGLE_OAUTH_RELAY_HOSTS.has(regUrl.hostname) &&
+      regUrl.pathname === '/' &&
+      !regUrl.search &&
+      reqUrl.protocol === 'https:' &&
+      reqUrl.hostname === regUrl.hostname &&
+      reqUrl.port === regUrl.port &&
+      reqUrl.pathname.startsWith('/r/') &&
+      reqUrl.pathname.length > 3
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function normalizeScope(value: string | undefined) {

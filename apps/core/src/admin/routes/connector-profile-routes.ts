@@ -71,6 +71,7 @@ export const handleConnectorProfileRoutes: AdminRouteHandler = async (req, res, 
   }
   // Errors from set() carry status 400 and a code; handleAdminApi maps them.
   const profile = profiles.set(actor, await readAdminBody(req));
+  context.invalidateMcpCache?.();
   context.audit?.append?.({
     actor: 'admin',
     operation: 'connector.profile.update',

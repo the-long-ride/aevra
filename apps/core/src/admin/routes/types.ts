@@ -48,6 +48,7 @@ export interface AdminApiContext {
   systemCapabilities?: () => SystemCapabilitySnapshot;
   tunnelTools?: () => Promise<TunnelToolsStatus>;
   mcpDiagnostics?: () => unknown;
+  invalidateMcpCache?: () => void;
   safeMode?: () => boolean;
   commandEvaluator?: (input: {
     sessionId: string;

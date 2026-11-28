@@ -71,6 +71,9 @@ async function validateTab(
 }
 
 async function attachTarget(tabId: number, deadline: number): Promise<{ tabId: number }> {
+  if (typeof chrome === 'undefined' || !chrome.debugger) {
+    throw inputError('BROWSER_NATIVE_INPUT_UNAVAILABLE', tabId);
+  }
   const target = { tabId };
   let attachSettled = false;
   const attachment = Promise.resolve()
@@ -258,17 +261,20 @@ export async function withDebuggerViewport<T>(
   await validateTab(tabId, deadline);
   if (isCancelled?.())
     throw Object.assign(new Error('Browser capture cancelled'), { code: 'BROWSER_UNAVAILABLE' });
-  const target = await attachTarget(tabId, deadline);
+  const target =
+    typeof chrome !== 'undefined' && chrome.debugger ? await attachTarget(tabId, deadline) : null;
   let live = true;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let poll: ReturnType<typeof setInterval> | undefined;
   try {
-    // Chromium's debugger notice can resize a visible tab; let the viewport
-    // settle before measuring it and taking the screenshot.
-    await bounded(
-      new Promise<void>((resolve) => setTimeout(resolve, DEBUGGER_VIEWPORT_SETTLE_MS)),
-      deadline - Date.now(),
-    );
+    if (target) {
+      // Chromium's debugger notice can resize a visible tab; let the viewport
+      // settle before measuring it and taking the screenshot.
+      await bounded(
+        new Promise<void>((resolve) => setTimeout(resolve, DEBUGGER_VIEWPORT_SETTLE_MS)),
+        deadline - Date.now(),
+      );
+    }
     if (isCancelled?.())
       throw Object.assign(new Error('Browser capture cancelled'), { code: 'BROWSER_UNAVAILABLE' });
     const remaining = deadline - Date.now();
@@ -300,10 +306,12 @@ export async function withDebuggerViewport<T>(
     live = false;
     if (timeout) clearTimeout(timeout);
     if (poll) clearInterval(poll);
-    try {
-      await bounded(chrome.debugger.detach(target), DETACH_DEADLINE_MS);
-    } catch {
-      throw inputError('BROWSER_INPUT_FAILED', tabId);
+    if (target) {
+      try {
+        await bounded(chrome.debugger.detach(target), DETACH_DEADLINE_MS);
+      } catch {
+        throw inputError('BROWSER_INPUT_FAILED', tabId);
+      }
     }
   }
 }

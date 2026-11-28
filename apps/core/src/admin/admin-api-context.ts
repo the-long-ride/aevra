@@ -72,6 +72,7 @@ export function buildAdminApiContext(input: {
   connectorNotes?: any;
   systemCapabilities: () => any;
   getMcpDiagnostics: () => any;
+  invalidateMcpCache?: (() => void) | undefined;
   isSafeMode: () => boolean;
   commandEvaluator?: (input: any) => Promise<any>;
 }) {
@@ -113,6 +114,7 @@ export function buildAdminApiContext(input: {
     systemCapabilities: input.systemCapabilities,
     tunnelTools: () => detectTunnelTools(),
     mcpDiagnostics: input.getMcpDiagnostics,
+    invalidateMcpCache: input.invalidateMcpCache,
     safeMode: input.isSafeMode,
     commandEvaluator: input.commandEvaluator,
   };

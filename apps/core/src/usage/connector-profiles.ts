@@ -1,3 +1,4 @@
+import { compareOrdinal } from '../../../../packages/mcp-tools/src/canonical-json.js';
 import {
   RESULT_FORMATS,
   TOOL_GROUPS,
@@ -5,9 +6,13 @@ import {
   type ResultFormat,
   type ToolGroup,
 } from '../../../../packages/mcp-tools/src/tool-groups.js';
+import { isToolLocked } from '../../../../packages/mcp-tools/src/tool-switches.js';
 
 const SETTINGS_KEY = 'mcp.connectorProfiles';
 const MAX_ACTOR_LENGTH = 200;
+const MAX_TOOL_NAME_LENGTH = 200;
+const TOOL_NAME_PATTERN = /^[A-Za-z0-9_.:-]+$/;
+const ALLOWED_FIELDS = new Set(['toolGroups', 'resultFormat', 'enabledTools', 'disabledTools']);
 
 /** The slice of SettingsRepository this store needs. */
 export interface ProfileSettings {
@@ -19,6 +24,23 @@ function invalid(message: string): Error {
   return Object.assign(new Error(message), { status: 400, code: 'INVALID_CONNECTOR_PROFILE' });
 }
 
+function parseToolList(value: unknown, field: string): string[] {
+  if (!Array.isArray(value)) throw invalid(`${field} must be a list.`);
+  const out = new Set<string>();
+  for (const item of value) {
+    if (
+      typeof item !== 'string' ||
+      item.length === 0 ||
+      item.length > MAX_TOOL_NAME_LENGTH ||
+      !TOOL_NAME_PATTERN.test(item)
+    ) {
+      throw invalid(`${field} must contain valid tool names.`);
+    }
+    out.add(item);
+  }
+  return [...out].sort(compareOrdinal);
+}
+
 /** Validates and normalises: defaults are omitted so an unrestricted connector stores nothing. */
 export function parseConnectorProfile(input: unknown): ConnectorProfile {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
@@ -26,7 +48,7 @@ export function parseConnectorProfile(input: unknown): ConnectorProfile {
   }
   const source = input as Record<string, unknown>;
   for (const key of Object.keys(source)) {
-    if (key !== 'toolGroups' && key !== 'resultFormat') {
+    if (!ALLOWED_FIELDS.has(key)) {
       throw invalid(`Unknown profile field: ${key}.`);
     }
   }
@@ -48,6 +70,22 @@ export function parseConnectorProfile(input: unknown): ConnectorProfile {
     }
     if (source.resultFormat !== 'both') profile.resultFormat = source.resultFormat as ResultFormat;
   }
+  const rawEnabled =
+    source.enabledTools !== undefined ? parseToolList(source.enabledTools, 'enabledTools') : [];
+  const disabledTools =
+    source.disabledTools !== undefined ? parseToolList(source.disabledTools, 'disabledTools') : [];
+  const locked = disabledTools.filter((name) => isToolLocked(name));
+  if (locked.length) {
+    throw invalid(`Core tools cannot be disabled: ${locked.join(', ')}.`);
+  }
+  const enabledTools = rawEnabled.filter((name) => !isToolLocked(name));
+  const disabledSet = new Set(disabledTools);
+  const overlap = enabledTools.filter((name) => disabledSet.has(name));
+  if (overlap.length) {
+    throw invalid(`Tool cannot be both enabled and disabled: ${overlap.join(', ')}.`);
+  }
+  if (enabledTools.length) profile.enabledTools = enabledTools;
+  if (disabledTools.length) profile.disabledTools = disabledTools;
   return profile;
 }
 

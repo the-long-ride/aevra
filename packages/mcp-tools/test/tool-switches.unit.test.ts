@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handleJsonRpc } from '../src/register.js';
 import { McpToolService } from '../src/service.js';
-import { assertToolEnabled, disabledToolNames, isToolLocked } from '../src/tool-switches.js';
+import {
+  assertToolAvailable,
+  disabledToolNames,
+  filterAvailableTools,
+  isToolLocked,
+  resolveToolAvailability,
+} from '../src/tool-switches.js';
 import { toolGroupOf } from '../src/tool-groups.js';
 
 function settings(names: unknown) {
@@ -52,10 +58,10 @@ test('disabledToolNames reads the setting and drops locked names and junk', () =
   assert.deepEqual([...set].sort(), ['blender__look', 'git_status']);
 });
 
-test('assertToolEnabled throws TOOL_DISABLED', () => {
-  assert.doesNotThrow(() => assertToolEnabled('git_status', new Set()));
+test('assertToolAvailable throws TOOL_DISABLED', () => {
+  assert.doesNotThrow(() => assertToolAvailable('git_status', new Set()));
   assert.throws(
-    () => assertToolEnabled('git_status', new Set(['git_status'])),
+    () => assertToolAvailable('git_status', new Set(['git_status'])),
     (e: any) =>
       e.code === 'TOOL_DISABLED' &&
       e.message === 'Tool git_status is turned off in Settings > Tools.',
@@ -199,4 +205,29 @@ test('resume of an approval for a tool disabled after the request is refused', a
   } finally {
     h.close();
   }
+});
+
+test('per-connector enabledTools/disabledTools win over global Settings > Tools and toolGroups', () => {
+  const globalDisabled = new Set(['git_status', 'browser_open']);
+  const profile = {
+    toolGroups: ['files'] as any,
+    enabledTools: ['git_status', 'browser_open'],
+    disabledTools: ['file_list'],
+  };
+  assert.equal(resolveToolAvailability('aevra_status', globalDisabled, profile), 'allowed');
+  assert.equal(resolveToolAvailability('file_list', globalDisabled, profile), 'connector-disabled');
+  assert.equal(resolveToolAvailability('git_status', globalDisabled, profile), 'allowed');
+  assert.equal(resolveToolAvailability('browser_open', globalDisabled, profile), 'allowed');
+  assert.equal(resolveToolAvailability('git_log', globalDisabled, profile), 'group-disabled');
+
+  assert.throws(
+    () => assertToolAvailable('file_list', globalDisabled, profile),
+    (e: any) => e.code === 'TOOL_DISABLED' && /for this connector/.test(e.message),
+  );
+  const kept = filterAvailableTools(
+    [{ name: 'aevra_status' }, { name: 'file_list' }, { name: 'git_status' }, { name: 'git_log' }],
+    globalDisabled,
+    profile,
+  ).map((t) => t.name);
+  assert.deepEqual(kept, ['aevra_status', 'git_status']);
 });

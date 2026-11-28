@@ -108,6 +108,7 @@ export async function createFileMutation(
       metadata: { kind: 'create' },
     } as any);
     deps.operations.updateState(operationId, 'SUCCEEDED', result.value);
+    deps.reads?.invalidatePath?.(lease.workspaceId, input.path);
     return result.value;
   } catch (error) {
     deps.operations.updateState(operationId, 'FAILED', {
@@ -166,6 +167,7 @@ export async function deleteFileMutation(
       metadata: { kind: 'delete' },
     } as any);
     deps.operations.updateState(operationId, 'SUCCEEDED', result.value);
+    deps.reads?.invalidatePath?.(lease.workspaceId, input.path);
     return result.value;
   } catch (error) {
     deps.operations.updateState(operationId, 'FAILED', {
@@ -224,6 +226,8 @@ export async function moveFileMutation(
       metadata: { kind: 'move', to: input.to },
     } as any);
     deps.operations.updateState(operationId, 'SUCCEEDED', result.value);
+    deps.reads?.invalidatePath?.(lease.workspaceId, input.from);
+    deps.reads?.invalidatePath?.(lease.workspaceId, input.to);
     return result.value;
   } catch (error) {
     deps.operations.updateState(operationId, 'FAILED', {
@@ -236,7 +240,7 @@ export async function moveFileMutation(
 }
 
 export async function patchFileMutation(
-  deps: Pick<FileMutationDeps, 'workspaces' | 'worker' | 'reads'>,
+  deps: Pick<FileMutationDeps, 'workspaces' | 'worker' | 'reads'> & { scopeKey?: string },
   sessionId: string,
   lease: WorkspaceLease,
   input: { path: string; patch: string; expectedHash?: string },
@@ -253,7 +257,13 @@ export async function patchFileMutation(
   const current = read.value as any;
   let source = current.content;
   if (input.expectedHash && input.expectedHash !== current.hash) {
-    const base = deps.reads.get(sessionId, lease.workspaceId, current.path, input.expectedHash);
+    const base = deps.reads.get(
+      sessionId,
+      lease.workspaceId,
+      current.path,
+      input.expectedHash,
+      deps.scopeKey,
+    );
     if (!base) {
       throw Object.assign(new Error('Stale patch base unavailable'), {
         code: 'WRITE_CONFLICT',

@@ -73,7 +73,7 @@ test('beginAuthorization validates each request field in order', () => {
   );
   assert.throws(
     () => oauth.beginAuthorization({ ...goodAuthorize, redirect_uri: 'https://evil/cb' } as any),
-    /redirect_uri does not exactly match/,
+    /redirect_uri does not match/,
   );
   assert.throws(
     () => oauth.beginAuthorization({ ...goodAuthorize, code_challenge_method: 'plain' } as any),

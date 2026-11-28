@@ -72,7 +72,7 @@ test('DashboardPage: revokes a single active connection with confirmation and ca
   fireEvent.click(confirmBtn);
 
   await waitFor(() => {
-    const postCalls = fetchMock.mock.calls.filter(([u, i]) => i?.method === 'POST');
+    const postCalls = fetchMock.mock.calls.filter(([_u, i]) => i?.method === 'POST');
     expect(postCalls.some(([url]) => String(url).includes('/api/connections/conn-1/revoke'))).toBe(
       true,
     );

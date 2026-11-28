@@ -1,6 +1,23 @@
 # Changelog
 
-## [1.3.2] - Unreleased
+## [1.3.3] - Unreleased
+
+### Added
+
+- Add Firefox browser extension packaging and compatibility fixes.
+- Add connector-specific tool enable/disable overrides to the dashboard and MCP registry.
+
+### Changed
+
+- Improve Gemini Web OAuth and MCP interoperability, including discovery, HTTP session handling, and connection timeouts.
+- Cache MCP metadata responses and eligible file reads, with invalidation on relevant changes.
+- Improve confirmation dialogs, command previews, and command explanations.
+
+### Fixed
+
+- Fix the integration-test fixtures so strict TypeScript compilation can run before Node coverage.
+
+## [1.3.2] - 2026-10-30
 
 ### Added
 

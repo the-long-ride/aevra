@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { canonicalJson, canonicalizeValue, compareOrdinal } from './canonical-json.js';
 import { sanitizeSchema } from './upstream-schema.js';
 import type { UpstreamTool } from '../../mcp-upstream/src/protocol.js';
 import { stripControlCharacters, stripAnsiSequences } from '../../security/src/untrusted.js';
@@ -44,30 +46,36 @@ function proxiedSchema(tool: UpstreamTool, server: string): Record<string, unkno
     schema && typeof schema === 'object' && !Array.isArray(schema)
       ? (schema as Record<string, unknown>)
       : {};
-  return {
+  return canonicalizeValue({
     ...sanitizeSchema(base, (text) => proxiedDescription(server, text)),
     type: 'object',
-  };
+  });
+}
+
+function sortedServableUpstreams(port?: UpstreamRegistryService) {
+  return [...servableUpstreams(port)].sort((a, b) => compareOrdinal(a.name, b.name));
 }
 
 export function proxyToolDefinitions(port?: UpstreamRegistryService): ProxyToolDescriptor[] {
   const out: ProxyToolDescriptor[] = [];
-  for (const server of servableUpstreams(port)) {
+  for (const server of sortedServableUpstreams(port)) {
     for (const tool of port?.catalogByName(server.name)?.tools ?? []) {
-      out.push({
-        name: proxyName(server.name, tool.name),
-        description: proxiedDescription(server.name, tool.description),
-        inputSchema: proxiedSchema(tool, server.name),
-        annotations: { ...PROXY_ANNOTATIONS },
-      });
+      out.push(
+        canonicalizeValue({
+          name: proxyName(server.name, tool.name),
+          description: proxiedDescription(server.name, tool.description),
+          inputSchema: proxiedSchema(tool, server.name),
+          annotations: { ...PROXY_ANNOTATIONS },
+        }),
+      );
     }
   }
-  return out;
+  return out.sort((a, b) => compareOrdinal(a.name, b.name));
 }
 
 export function proxyResourceEntries(port?: UpstreamRegistryService) {
   const out: Array<{ uri: string; name: string; description: string; mimeType: string }> = [];
-  for (const server of servableUpstreams(port)) {
+  for (const server of sortedServableUpstreams(port)) {
     for (const resource of port?.catalogByName(server.name)?.resources ?? []) {
       out.push({
         uri: proxyResourceUri(server.name, resource.uri),
@@ -79,31 +87,45 @@ export function proxyResourceEntries(port?: UpstreamRegistryService) {
       });
     }
   }
-  return out;
+  return out.sort((a, b) => compareOrdinal(a.uri, b.uri));
 }
 
 export function proxyPromptEntries(port?: UpstreamRegistryService) {
   const out: Array<{ name: string; description: string; arguments: unknown[] }> = [];
-  for (const server of servableUpstreams(port)) {
+  for (const server of sortedServableUpstreams(port)) {
     for (const prompt of port?.catalogByName(server.name)?.prompts ?? []) {
-      out.push({
-        name: proxyName(server.name, prompt.name),
-        description: proxiedDescription(server.name, prompt.description),
-        arguments: Array.isArray(prompt.arguments)
-          ? prompt.arguments.map((argument) => {
-              if (!argument || typeof argument !== 'object' || Array.isArray(argument))
-                return argument;
-              const entry = argument as Record<string, unknown>;
-              return {
-                ...entry,
-                ...(typeof entry.description === 'string'
-                  ? { description: proxiedDescription(server.name, entry.description) }
-                  : {}),
-              };
-            })
-          : [],
-      });
+      out.push(
+        canonicalizeValue({
+          name: proxyName(server.name, prompt.name),
+          description: proxiedDescription(server.name, prompt.description),
+          arguments: Array.isArray(prompt.arguments)
+            ? prompt.arguments.map((argument) => {
+                if (!argument || typeof argument !== 'object' || Array.isArray(argument))
+                  return argument;
+                const entry = argument as Record<string, unknown>;
+                return {
+                  ...entry,
+                  ...(typeof entry.description === 'string'
+                    ? { description: proxiedDescription(server.name, entry.description) }
+                    : {}),
+                };
+              })
+            : [],
+        }),
+      );
     }
   }
-  return out;
+  return out.sort((a, b) => compareOrdinal(a.name, b.name));
+}
+
+export function upstreamCatalogFingerprint(port?: UpstreamRegistryService): string {
+  const servers = sortedServableUpstreams(port);
+  if (!servers.length) return '0';
+  const snapshot = servers.map((server) => ({
+    id: server.id,
+    name: server.name,
+    state: server.state,
+    catalog: port?.catalogByName(server.name) ?? null,
+  }));
+  return createHash('sha256').update(canonicalJson(snapshot)).digest('base64url').slice(0, 16);
 }

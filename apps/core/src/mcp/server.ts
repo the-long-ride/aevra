@@ -20,14 +20,21 @@ import {
   type ConnectorAdmission,
   type ConnectorAdmissionOutcome,
 } from './identity-resolver.js';
-import { runLegacyRpc } from './legacy-dispatch.js';
+import { disconnectLegacySession, runLegacyRpc, sameSessionIdentity } from './legacy-dispatch.js';
 import { handleModernRuntimeRequest, type McpHookEmitter } from './modern-runtime.js';
 import { isModernRequest } from './modern-protocol.js';
 import { handleOAuthRoute } from './oauth-routes.js';
 import { extractRequestProvenance, withRequestProvenance } from './request-provenance.js';
 import { guardListener, parseRequestTarget, rejectBadRequestTarget } from './listener-guards.js';
+import { McpResponseCache } from './response-cache.js';
 import { adminHostAllowed } from '../admin/request-guards.js';
 import { aevraServerInfo } from './server-info.js';
+import {
+  configureMcpHttpTimeouts,
+  isJsonRpcNotification,
+  sendAcceptedNotification,
+  sendMethodNotAllowed,
+} from './transport-policy.js';
 
 export type McpRequestHandler = (
   req: IncomingMessage,
@@ -66,6 +73,7 @@ export class McpIngressServer {
   private server?: http.Server | https.Server;
   private readonly diagnostics = new McpDiagnostics();
   private readonly activity: McpActivityRecorder;
+  private readonly responseCache = new McpResponseCache();
 
   constructor(
     private host: string,
@@ -85,6 +93,7 @@ export class McpIngressServer {
     this.server = this.options.tls
       ? https.createServer(this.options.tls, handler)
       : http.createServer(handler);
+    configureMcpHttpTimeouts(this.server);
     await new Promise<void>((resolve, reject) => {
       this.server!.once('error', reject);
       this.server!.listen(this.port, this.host, resolve);
@@ -108,12 +117,23 @@ export class McpIngressServer {
     return this.diagnostics.snapshot();
   }
 
+  cacheStats() {
+    return this.responseCache.stats();
+  }
+
+  invalidateResponseCache() {
+    this.responseCache.invalidate();
+  }
+
   async close() {
     if (!this.server) {
       this.diagnostics.stopped();
       return;
     }
-    await new Promise<void>((resolve) => this.server!.close(() => resolve()));
+    await new Promise<void>((resolve) => {
+      this.server!.close(() => resolve());
+      this.server!.closeIdleConnections?.();
+    });
     this.server = undefined;
     this.diagnostics.stopped();
   }
@@ -223,11 +243,18 @@ export class McpIngressServer {
     const sessionId = typeof sessionHeader === 'string' ? sessionHeader : undefined;
 
     if (req.method === 'DELETE') {
-      this.disconnectLegacySession(res, sessionId, identity);
+      disconnectLegacySession(
+        this.runtime?.sessions,
+        this.diagnostics,
+        this.activity,
+        res,
+        sessionId,
+        identity,
+      );
       return;
     }
     if (req.method !== 'POST') {
-      sendJson(res, 405, { error: 'method not allowed' });
+      sendMethodNotAllowed(res);
       return;
     }
 
@@ -244,6 +271,7 @@ export class McpIngressServer {
         usage: this.options.usage,
         connectorProfile: this.options.connectorProfile,
         connectNotice: this.options.connectNotice,
+        responseCache: this.responseCache,
       });
       return;
     }
@@ -261,17 +289,15 @@ export class McpIngressServer {
       sendJson(res, 400, { error: 'MCP session id required' });
       return;
     }
-    if (!this.sameIdentity(sessionId, identity)) {
+    if (!sameSessionIdentity(this.runtime?.sessions, sessionId, identity)) {
       sendJson(res, 404, { error: 'MCP session not found' });
       return;
     }
 
     this.diagnostics.recordIdentity(identity.actor, sessionId);
     this.runtime!.sessions.touch(sessionId);
-    if (body?.id === undefined && String(body?.method ?? '').startsWith('notifications/')) {
-      res.statusCode = 202;
-      res.setHeader('cache-control', 'no-store');
-      res.end();
+    if (isJsonRpcNotification(body)) {
+      sendAcceptedNotification(res);
       return;
     }
     await runLegacyRpc(
@@ -281,6 +307,7 @@ export class McpIngressServer {
         activity: this.activity,
         usage: this.options.usage,
         connectorProfile: this.options.connectorProfile,
+        responseCache: this.responseCache,
       },
       req,
       res,
@@ -318,32 +345,5 @@ export class McpIngressServer {
         ...(notice ? { instructions: notice } : {}),
       },
     });
-  }
-
-  private disconnectLegacySession(
-    res: ServerResponse,
-    sessionId: string | undefined,
-    identity: VerifiedRemoteIdentity,
-  ) {
-    if (!sessionId) {
-      sendJson(res, 400, { error: 'MCP session id required' });
-      return;
-    }
-    if (!this.sameIdentity(sessionId, identity)) {
-      sendJson(res, 404, { error: 'MCP session not found' });
-      return;
-    }
-    this.diagnostics.recordIdentity(identity.actor, sessionId);
-    this.activity.session(identity.actor, sessionId, 'disconnect');
-    this.runtime!.sessions.disconnect(sessionId);
-    res.statusCode = 204;
-    res.end();
-  }
-
-  private sameIdentity(sessionId: string, identity: VerifiedRemoteIdentity) {
-    const session = this.runtime?.sessions.get(sessionId);
-    return Boolean(
-      session && session.actor === identity.actor && session.subject === identity.subject,
-    );
   }
 }
