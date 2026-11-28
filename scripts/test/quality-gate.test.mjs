@@ -179,6 +179,7 @@ test('the gate builds and publishes the extension archive the CLI asks for', () 
   assert.match(workflow, /npm run build:extension/);
   assert.match(workflow, /name: aevra-extension/);
   assert.match(workflow, /aevra-extension\.zip/);
+  assert.match(workflow, /aevra-extension-firefox\.zip/);
   assert.match(workflow, /if-no-files-found: error/);
 });
 
@@ -198,6 +199,7 @@ test('the release attaches the extension the gate built, never a fresh build', (
   assert.match(releaseWorkflow, /--name aevra-extension/);
   assert.match(releaseWorkflow, /gh release upload/);
   assert.match(releaseWorkflow, /aevra-extension\.zip/);
+  assert.match(releaseWorkflow, /aevra-extension-firefox\.zip/);
 });
 
 test('nothing signs a crx, because a browser would refuse to install one', () => {

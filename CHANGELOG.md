@@ -12,6 +12,7 @@
 - Improve Gemini Web OAuth and MCP interoperability, including discovery, HTTP session handling, and connection timeouts.
 - Cache MCP metadata responses and eligible file reads, with invalidation on relevant changes.
 - Improve confirmation dialogs, command previews, and command explanations.
+- Enforce Node test-fixture typechecking in `npm run typecheck` (`tsconfig.coverage.json --noEmit`) and attach `aevra-extension-firefox.zip` in quality/release workflows.
 
 ### Fixed
 

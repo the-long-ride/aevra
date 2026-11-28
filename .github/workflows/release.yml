@@ -155,6 +155,7 @@ jobs:
           echo "Taking the extension from quality-gate run $RUN_ID"
           gh run download "$RUN_ID" --name aevra-extension --dir extension-artifact
           test -f extension-artifact/aevra-extension.zip
+          test -f extension-artifact/aevra-extension-firefox.zip
 
       # `aevra extension install` asks for exactly this asset name at the running
       # version's tag, so the name and the tag are a contract with the CLI.
@@ -164,5 +165,6 @@ jobs:
         run: |
           gh release upload "$RELEASE_TAG" \
             extension-artifact/aevra-extension.zip \
+            extension-artifact/aevra-extension-firefox.zip \
             desktop-helper-release-assets/* \
             --clobber
