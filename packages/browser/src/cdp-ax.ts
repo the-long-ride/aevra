@@ -84,22 +84,31 @@ export function markCredentialFields(
 
 /**
  * Chrome can briefly detach a page while committing a navigation (observed
- * on macOS Chromium). Retry only that specific CDP error.
+ * on macOS Chromium). Retry only that specific transient CDP error.
  */
+export async function retryWhileDetached<T>(
+  operation: () => Promise<T>,
+  maxRetries = 4,
+): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      const detached =
+        error instanceof Error && /not attached to an active page/i.test(error.message);
+      if (!detached || attempt >= maxRetries) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+    }
+  }
+}
+
 export async function snapshotDocumentWithRetry(
   fetchUrl: () => Promise<string>,
   fetchTree: () => Promise<{ nodes?: AxNode[] }>,
 ): Promise<{ url: string; nodes: AxNode[] }> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      const url = await fetchUrl();
-      const tree = await fetchTree();
-      return { url, nodes: tree.nodes ?? [] };
-    } catch (error) {
-      const detached =
-        error instanceof Error && /not attached to an active page/i.test(error.message);
-      if (!detached || attempt >= 4) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
-    }
-  }
+  return retryWhileDetached(async () => {
+    const url = await fetchUrl();
+    const tree = await fetchTree();
+    return { url, nodes: tree.nodes ?? [] };
+  });
 }

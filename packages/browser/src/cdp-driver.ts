@@ -1,4 +1,5 @@
 import { guardedInputClient } from './cdp-input-guard.js';
+import { retryWhileDetached } from './cdp-ax.js';
 import { snapshotCdp } from './cdp-snapshot.js';
 import { guardCdpRead } from './cdp-read-policy.js';
 import type {
@@ -106,9 +107,11 @@ export class CdpDriver implements BrowserDriver {
     const state = await this.registry().target(request.tabId);
     let result: { frameId: string; errorText?: string } = { frameId: '' };
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      result = await state.client.send<{ frameId: string; errorText?: string }>('Page.navigate', {
-        url: request.url,
-      });
+      result = await retryWhileDetached(() =>
+        state.client.send<{ frameId: string; errorText?: string }>('Page.navigate', {
+          url: request.url,
+        }),
+      );
       if (!result.errorText?.includes('ERR_ABORTED') || attempt === 2) break;
       await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
     }
@@ -126,10 +129,12 @@ export class CdpDriver implements BrowserDriver {
   }
 
   private async currentUrl(state: CdpTargetState): Promise<string> {
-    const history = await state.client.send<{
-      entries: Array<{ url: string }>;
-      currentIndex: number;
-    }>('Page.getNavigationHistory');
+    const history = await retryWhileDetached(() =>
+      state.client.send<{
+        entries: Array<{ url: string }>;
+        currentIndex: number;
+      }>('Page.getNavigationHistory'),
+    );
     return history.entries[history.currentIndex]?.url ?? 'about:blank';
   }
 

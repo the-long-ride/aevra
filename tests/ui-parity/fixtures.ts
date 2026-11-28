@@ -245,6 +245,14 @@ export async function installAdminApi(page: Page, options: FixtureOptions = {}) 
     ],
   ]);
 
+  await page.route('https://registry.npmjs.org/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ version: '0.1.0' }),
+    });
+  });
+
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
