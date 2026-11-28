@@ -21,9 +21,9 @@ import { handleFastLaneTool } from './fast-lane-tools.js';
 import { FILE_TOOL_NAMES, handleFileTool } from './file-tools.js';
 import { handleTransferTool, TRANSFER_TOOL_NAMES } from './transfer-tools.js';
 import { GIT_TOOL_NAMES, gitTool } from './git-tools.js';
-import { assertToolGroupEnabled, type ConnectorProfile } from './tool-groups.js';
+import type { ConnectorProfile } from './tool-groups.js';
 import { HookService } from './hook-service.js';
-import { assertToolEnabled, disabledToolNames } from './tool-switches.js';
+import { assertToolAvailable, disabledToolNames } from './tool-switches.js';
 import { handleOperationTool, OPERATION_TOOL_NAMES } from './operation-tools.js';
 import { handleNotesTool, NOTES_TOOL_NAMES } from './notes-tools.js';
 import {
@@ -53,6 +53,7 @@ import {
   proxyPromptEntries,
   proxyResourceEntries,
   proxyToolDefinitions,
+  upstreamCatalogFingerprint,
 } from './upstream-catalog.js';
 import { callUpstreamTool, getUpstreamPrompt, readUpstreamResource } from './upstream-proxy.js';
 import { splitProxyName, splitProxyResourceUri } from './upstream-names.js';
@@ -148,9 +149,8 @@ export class McpToolService {
       tool: name,
     };
     try {
-      assertToolGroupEnabled(name, profile?.toolGroups);
       const disabled = this.disabledToolNames();
-      assertToolEnabled(name, disabled);
+      assertToolAvailable(name, disabled, profile);
       const hookArgs = redactToolArgsForHooks(name, args);
       const before = await this.hooks?.emit('before_tool_call', hookContext, {
         name,
@@ -160,18 +160,17 @@ export class McpToolService {
         throw new AevraToolError('INVALID_REQUEST', before.reason ?? `Hook blocked ${name}`);
       }
       // A redacted payload must never come back as the call itself.
-      const effective =
+      const next =
         before && hookArgs === args
           ? transformedToolCall(before.payload, name, args)
           : { name, args };
-      assertToolGroupEnabled(effective.name, profile?.toolGroups);
-      assertToolEnabled(effective.name, disabled);
-      const result = await this.callInner(sessionId, effective.name, effective.args);
-      const hookResult = redactToolResultForHooks(effective.name, result);
+      assertToolAvailable(next.name, disabled, profile);
+      const result = await this.callInner(sessionId, next.name, next.args, undefined, profile);
+      const hookResult = redactToolResultForHooks(next.name, result);
       const after = await this.hooks?.emit(
         'after_tool_call',
-        { ...hookContext, tool: effective.name },
-        { name: effective.name, result: hookResult },
+        { ...hookContext, tool: next.name },
+        { name: next.name, result: hookResult },
       );
       if (!after) return result;
       const transformed = transformedToolResult(after.payload, hookResult);
@@ -202,6 +201,7 @@ export class McpToolService {
   private context(
     workspaceId?: string,
     proof?: HostApprovalProof | CapabilityApprovalProof,
+    profile?: ConnectorProfile,
   ): McpRuntimeContext {
     return {
       sessions: this.sessions,
@@ -217,7 +217,7 @@ export class McpToolService {
           : { hostApprovalProof: proof }
         : {}),
       callInner: (sessionId, name, args, approvedProof) =>
-        this.callInner(sessionId, name, args, approvedProof),
+        this.callInner(sessionId, name, args, approvedProof, profile),
       proxyOperation: async (sessionId, operation: McpProxyOperation, approvedProof) => {
         const original = {
           tool: operation.kind === 'resource' ? operation.uri : operation.name,
@@ -225,14 +225,15 @@ export class McpToolService {
           proxy: operation,
         };
         if (approvedProof) claimCapabilityProof(approvedProof, sessionId, original);
-        const invocation = this.context(workspaceId, approvedProof);
+        const invocation = this.context(workspaceId, approvedProof, profile);
         if (operation.kind === 'tool')
           return callUpstreamTool(invocation, sessionId, operation.name, operation.args);
         if (operation.kind === 'resource')
           return readUpstreamResource(invocation, sessionId, operation.uri);
         return getUpstreamPrompt(invocation, sessionId, operation.name, operation.args);
       },
-      processStart: (sessionId, args) => processStart(this.context(workspaceId), sessionId, args),
+      processStart: (sessionId, args) =>
+        processStart(this.context(workspaceId, undefined, profile), sessionId, args),
     };
   }
 
@@ -241,17 +242,18 @@ export class McpToolService {
     name: string,
     args: any = {},
     proof?: HostApprovalProof | CapabilityApprovalProof,
+    profile?: ConnectorProfile,
   ) {
-    assertToolEnabled(name, this.disabledToolNames());
+    assertToolAvailable(name, this.disabledToolNames(), profile);
     const session = this.sessions.get(sessionId);
     if (!session) throw new AevraToolError('UNAUTHORIZED', 'Unknown Aevra session');
     if (proof && 'kind' in proof) claimCapabilityProof(proof, sessionId, { tool: name, args });
-    const baseContext = this.context();
+    const baseContext = this.context(undefined, undefined, profile);
     const workspaceLease = needsWorkspaceTarget(name, args)
       ? resolveWorkspaceLease(baseContext, sessionId, args)
       : null;
     this.sessions.touch(sessionId, workspaceLease?.workspaceId);
-    const context = this.context(workspaceLease?.workspaceId, proof);
+    const context = this.context(workspaceLease?.workspaceId, proof, profile);
 
     if (name === 'control_access_status') {
       const access = this.deps.hostControlAccess;
@@ -297,8 +299,16 @@ export class McpToolService {
     return this.evaluateCommand(input.sessionId, input.workspaceId, input.request);
   }
 
-  async upstreamToolDefinitions() {
+  async reconcileUpstreams() {
     await this.deps.upstreams?.reconcileChanged?.();
+  }
+
+  upstreamCatalogFingerprint(): string {
+    return upstreamCatalogFingerprint(this.deps.upstreams);
+  }
+
+  async upstreamToolDefinitions() {
+    await this.reconcileUpstreams();
     return proxyToolDefinitions(this.deps.upstreams);
   }
 

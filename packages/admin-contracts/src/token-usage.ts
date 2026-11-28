@@ -48,6 +48,8 @@ export type ResultFormat = 'both' | 'text' | 'structured';
 export interface ConnectorProfile {
   toolGroups?: ToolGroup[];
   resultFormat?: ResultFormat;
+  enabledTools?: string[];
+  disabledTools?: string[];
 }
 export interface ConnectorProfileEntry {
   actor: string;

@@ -20,6 +20,8 @@ export interface SkillReadableMcpService {
   promptGet?(sessionId: string, name?: string, args?: unknown): Promise<any>;
   upstreamToolDefinitions?(): unknown[] | Promise<unknown[]>;
   disabledToolNames?(): ReadonlySet<string>;
+  reconcileUpstreams?(): Promise<void>;
+  upstreamCatalogFingerprint?(): string;
 }
 
 type AccessResult =
@@ -78,6 +80,14 @@ export class SessionSkillAccessGate {
 
   disabledToolNames(): ReadonlySet<string> {
     return this.inner.disabledToolNames?.() ?? new Set();
+  }
+
+  async reconcileUpstreams(): Promise<void> {
+    await this.inner.reconcileUpstreams?.();
+  }
+
+  upstreamCatalogFingerprint(): string {
+    return this.inner.upstreamCatalogFingerprint?.() ?? '0';
   }
 
   async resourceRead(sessionId: string, uri: string) {

@@ -17,6 +17,10 @@ export type ResultFormat = (typeof RESULT_FORMATS)[number];
 export interface ConnectorProfile {
   toolGroups?: ToolGroup[];
   resultFormat?: ResultFormat;
+  /** Individual tools explicitly enabled for this connector (wins over global switches and group limits). */
+  enabledTools?: string[];
+  /** Individual tools explicitly disabled for this connector (wins over global switches and group limits). */
+  disabledTools?: string[];
 }
 
 // Mirrors splitProxyName: `<server>__<tool>` where server is a lowercase slug.

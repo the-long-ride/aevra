@@ -1,12 +1,16 @@
 import { advertisedToolDefinitions } from './registry-advertised.js';
 import { asToolError } from './errors.js';
 import { splitImageContent, type McpImageBlock } from './mcp-image-content.js';
-import { assertToolEnabled, serviceDisabledTools, withoutDisabledTools } from './tool-switches.js';
+import {
+  assertToolAvailable,
+  filterAvailableTools,
+  serviceDisabledTools,
+} from './tool-switches.js';
 import { shapeToolResult } from './result-shaper/shape.js';
 import type { McpToolService } from './service.js';
 import {
-  assertToolGroupEnabled,
   isGroupEnabled,
+  toolGroupOf,
   type ConnectorProfile,
   type ResultFormat,
 } from './tool-groups.js';
@@ -49,18 +53,24 @@ export async function handleJsonRpc(
 ) {
   const id = body?.id ?? null;
   try {
+    if (body?.method === 'ping') return { jsonrpc: '2.0', id, result: {} };
     if (body?.method === 'tools/list') {
       const groups = options.profile?.toolGroups;
-      const upstream = isGroupEnabled('upstream', groups)
-        ? ((await (service as any).upstreamToolDefinitions?.()) ?? [])
-        : [];
+      const hasUpstreamOverride = Boolean(
+        options.profile?.enabledTools?.some((name) => toolGroupOf(name) === 'upstream'),
+      );
+      const upstream =
+        isGroupEnabled('upstream', groups) || hasUpstreamOverride
+          ? ((await (service as any).upstreamToolDefinitions?.()) ?? [])
+          : [];
       return {
         jsonrpc: '2.0',
         id,
         result: {
-          tools: withoutDisabledTools(
-            [...advertisedToolDefinitions(groups), ...upstream],
+          tools: filterAvailableTools(
+            [...advertisedToolDefinitions(), ...upstream],
             serviceDisabledTools(service),
+            options.profile,
           ),
         },
       };
@@ -144,8 +154,7 @@ export async function handleJsonRpc(
     if (body?.method === 'tools/call') {
       const name = String(body.params?.name ?? ''),
         args = body.params?.arguments ?? {};
-      assertToolGroupEnabled(name, options.profile?.toolGroups);
-      assertToolEnabled(name, serviceDisabledTools(service));
+      assertToolAvailable(name, serviceDisabledTools(service), options.profile);
       // Image blocks ride beside the result, never inside its text or structuredContent.
       const { data, images } = splitImageContent(
         await service.call(sessionId, name, args, options.profile),
