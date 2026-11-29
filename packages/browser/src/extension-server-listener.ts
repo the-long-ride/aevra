@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
+import { extensionIdFromOrigin } from '../../security/src/extension-origin.js';
 import { acceptKey } from './ws-server.js';
 
 const LOOPBACK = '127.0.0.1';
@@ -17,7 +18,7 @@ export async function startExtensionListener(
   });
   server.on('upgrade', (request, socket: Duplex) => {
     const origin = String(request.headers.origin ?? '');
-    const originExtensionId = /^chrome-extension:\/\/([a-p]{32})$/.exec(origin)?.[1];
+    const originExtensionId = extensionIdFromOrigin(origin);
     if (!originExtensionId) {
       socket.destroy();
       return;

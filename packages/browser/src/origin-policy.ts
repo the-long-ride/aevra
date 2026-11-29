@@ -4,6 +4,7 @@ import type { RiskTier } from '../../protocol/src/index.js';
 const BLOCKED_SCHEMES = new Set([
   'chrome:',
   'chrome-extension:',
+  'moz-extension:',
   'chrome-search:',
   'chrome-untrusted:',
   'devtools:',

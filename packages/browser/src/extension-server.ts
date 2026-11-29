@@ -51,16 +51,16 @@ interface Peer extends ExtensionPeerIdentity {
  *
  * MV3 service workers cannot set WebSocket request headers, so the credential
  * arrives as the first frame instead. Two checks guard the socket: the Origin
- * header must identify a Chromium extension, and the first frame must carry a
- * token that verifies at the current epoch and matches both that origin and
- * the paired extension.
+ * header must identify a Chromium or Firefox extension, and the first frame
+ * must carry a token that verifies at the current epoch and matches both that
+ * origin and the paired extension.
  *
  * Only the SECOND of those is a wall. `Origin` is a header a browser sets and
  * refuses to let a page forge - it is not a header the operating system
  * enforces, and any local process can open this socket with
- * `Origin: chrome-extension://<paired id>` spelled out by hand. The paired id
- * is not secret either: it is in the unpacked extension on disk and in the
- * admin API's own pairing state. So the origin pin stops a WEB PAGE (which
+ * `Origin: chrome-extension://<paired id>` (or `moz-extension://<uuid>`) spelled
+ * out by hand. The paired id is not secret either: it is in the unpacked
+ * extension on disk and in the admin API's own pairing state. So the origin pin stops a WEB PAGE (which
  * cannot choose its origin) and nothing else; the MAC'd, epoch-bound token is
  * what actually stops another local process. Do not add a capability here on
  * the strength of the origin check alone.

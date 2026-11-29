@@ -1,4 +1,5 @@
-const EXTENSION_ID = /^[a-p]{32}$/;
+import { isExtensionId } from '../../../../packages/security/src/extension-origin.js';
+
 export const PROFILE_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const SETTINGS_KEY = 'browser.pairing';
@@ -25,7 +26,7 @@ export function asObject(value: unknown): Record<string, unknown> | null {
 }
 
 export function validExtensionId(value: unknown): value is string {
-  return typeof value === 'string' && EXTENSION_ID.test(value);
+  return isExtensionId(value);
 }
 
 export function fallbackProfileName(profileId: string | null): string {

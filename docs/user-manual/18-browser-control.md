@@ -232,7 +232,7 @@ pairing survives.
   omitted from extension snapshots, and password, one-time-code, and payment
   fields refuse model typing in the page and again in the worker. This is not
   policy-configurable and approval cannot override it — you type those yourself.
-- **No privileged surfaces.** `chrome://`, `chrome-extension://`, `devtools://`,
+- **No privileged surfaces.** `chrome://`, `chrome-extension://`, `moz-extension://`, `devtools://`,
   `file://`, `view-source:` and Aevra's own admin UI are refused outright.
 - **No screenshots of sensitive origins.** Pixels cannot be DLP-redacted.
 - **No navigation carrying secret-shaped data.** Navigate URLs are DLP-scanned

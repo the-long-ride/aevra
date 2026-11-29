@@ -1,3 +1,4 @@
+import { pairingExtensionId } from './extension-id.js';
 import { getBrowserProfileIdentity } from './profile-identity.js';
 import { validatePairingResponse } from './pairing-response.js';
 
@@ -44,7 +45,7 @@ async function pair(): Promise<void> {
   const identity = await getBrowserProfileIdentity();
   const body = JSON.stringify({
     code: codeInput.value.trim().toUpperCase(),
-    extensionId: chrome.runtime.id,
+    extensionId: pairingExtensionId(),
     profileId: identity.profileId,
     profileName: identity.profileName,
   });

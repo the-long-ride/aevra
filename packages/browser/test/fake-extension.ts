@@ -8,6 +8,8 @@ export interface FakeExtensionOptions {
   token?: string;
   profileId?: string;
   skipAuth?: boolean;
+  /** The Origin header to send; defaults to the Chromium origin of `extensionId`. */
+  origin?: string;
 }
 
 /**
@@ -53,7 +55,7 @@ export class FakeExtension {
         'Connection: Upgrade',
         `Sec-WebSocket-Key: ${key}`,
         'Sec-WebSocket-Version: 13',
-        `Origin: chrome-extension://${extensionId}`,
+        `Origin: ${options.origin ?? `chrome-extension://${extensionId}`}`,
         '\r\n',
       ].join('\r\n'),
     );

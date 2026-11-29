@@ -240,7 +240,7 @@ export class AdminServer {
       return;
     }
 
-    // An MV3 service worker sends Origin: chrome-extension://<id>, which can
+    // An extension sends Origin: chrome-extension://<id> (Firefox: moz-extension://<uuid>), which can
     // never be same-origin; the loopback check above is the wall for it.
     if (
       url.pathname.startsWith('/api/') &&
