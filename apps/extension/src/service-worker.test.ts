@@ -146,15 +146,79 @@ describe('service worker wiring', () => {
     const { createChromeBridge } = await import('./bridge');
     startServiceWorker();
     (globalThis as any).chrome.scripting = {
-      executeScript: async () => [{}],
+      executeScript: async () => [{ result: 'https://one.test' }],
     };
     registered.message![0]!(
       { type: 'aevra:console', text: 'firefox log', level: 'warn' },
-      { tab: { id: 1 }, frameId: 0 },
+      { tab: { id: 1 }, frameId: 0, url: 'https://one.test/page' },
     );
     const entries = await createChromeBridge().logs('console', 10, '1');
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ kind: 'console', level: 'warn', text: 'firefox log' });
+  });
+
+  it('Firefox without documentId never returns logs of an earlier page in the tab', async () => {
+    const { startServiceWorker } = await import('./service-worker');
+    const { createChromeBridge } = await import('./bridge');
+    startServiceWorker();
+    let origin: string | undefined = 'https://one.test';
+    (globalThis as any).chrome.scripting = { executeScript: async () => [{ result: origin }] };
+    const send = (text: string, url?: string) =>
+      registered.message![0]!(
+        { type: 'aevra:console', text },
+        { tab: { id: 1 }, frameId: 0, ...(url ? { url } : {}) },
+      );
+    send('from one', 'https://one.test/a');
+    send('unknown page');
+
+    // The tab moved to another host and the old page's logs were never cleared.
+    origin = 'https://two.test';
+    expect(await createChromeBridge().logs('console', 10, '1')).toEqual([]);
+    send('from two', 'https://two.test/b');
+    expect((await createChromeBridge().logs('console', 10, '1')).map((e) => e.text)).toEqual([
+      'from two',
+    ]);
+
+    // A page that reports no origin fails closed.
+    origin = undefined;
+    expect(await createChromeBridge().logs('console', 10, '1')).toEqual([]);
+  });
+
+  it('Firefox without documentId never shares logs between opaque-origin pages', async () => {
+    const { startServiceWorker } = await import('./service-worker');
+    const { createChromeBridge } = await import('./bridge');
+    startServiceWorker();
+    // file:, about:blank and data: pages all report the opaque origin "null".
+    (globalThis as any).chrome.scripting = { executeScript: async () => [{ result: 'null' }] };
+    const send = (text: string, url: string) =>
+      registered.message![0]!({ type: 'aevra:console', text }, { tab: { id: 1 }, frameId: 0, url });
+    send('from a local file', 'file:///C:/private/notes.html');
+    send('from blank', 'about:blank');
+    expect(await createChromeBridge().logs('console', 10, '1')).toEqual([]);
+  });
+
+  it('clears a tab console buffer when its top-level document navigates', async () => {
+    const { startServiceWorker } = await import('./service-worker');
+    const { createChromeBridge } = await import('./bridge');
+    startServiceWorker();
+    (globalThis as any).chrome.scripting = {
+      executeScript: async () => [{ documentId: 'doc-1', result: 'https://one.test' }],
+    };
+    const send = (tab: number, text: string) =>
+      registered.message![0]!(
+        { type: 'aevra:console', text },
+        { tab: { id: tab }, frameId: 0, documentId: 'doc-1', url: 'https://one.test/' },
+      );
+    send(1, 'tab one');
+    send(2, 'tab two');
+    registered.updated![0]!(1, { status: 'complete' }, {});
+    expect(await createChromeBridge().logs('console', 10, '1')).toHaveLength(1);
+    registered.updated![0]!(1, { status: 'loading' }, {});
+    expect(await createChromeBridge().logs('console', 10, '1')).toEqual([]);
+    expect(await createChromeBridge().logs('console', 10, '2')).toHaveLength(1);
+    send(1, 'after');
+    registered.updated![0]!(1, { url: 'https://two.test/' }, {});
+    expect(await createChromeBridge().logs('console', 10, '1')).toEqual([]);
   });
 
   it('ignores an unrecognised runtime message', async () => {

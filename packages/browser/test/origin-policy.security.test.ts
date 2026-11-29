@@ -6,6 +6,7 @@ test('privileged browser surfaces are BLOCKED', () => {
   for (const url of [
     'chrome://settings',
     'chrome-extension://abcdefghijklmnop/options.html',
+    'moz-extension://0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d/options.html',
     'devtools://devtools/bundled/inspector.html',
     'file:///C:/Users/me/.ssh/id_rsa',
     'view-source:https://example.com',

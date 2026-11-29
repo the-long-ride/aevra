@@ -167,8 +167,6 @@ test('ReadVersionCache enforces true LRU, cross-session connection scope reuse, 
   assert.equal(reads.get('ses-1', 'w1', '/a.ts', 'h1', scopeA)?.content, 'a');
   assert.equal(reads.get('ses-1', 'w1', '/b.ts', 'h2', scopeA), null);
 
-  reads.invalidatePath('w1', '/a.ts');
-  assert.equal(reads.get('ses-1', 'w1', '/a.ts', 'h1', scopeA), null);
   assert.ok(reads.stats().crossSessionHits >= 1 && reads.stats().evictions === 1);
   reads.clearScope(scopeA!);
   assert.equal(reads.stats().entries, 0);

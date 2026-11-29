@@ -1,5 +1,6 @@
 import { initPopupResources } from './popup-resources.js';
 import type { ExtensionConnectionState } from './rpc.js';
+import { pairingExtensionId } from './extension-id.js';
 import { getBrowserProfileIdentity } from './profile-identity.js';
 import { validatePairingResponse } from './pairing-response.js';
 
@@ -50,7 +51,7 @@ export async function executePairing(
   const identity = await getBrowserProfileIdentity();
   const body = JSON.stringify({
     code: cleanCode,
-    extensionId: chrome.runtime?.id ?? '',
+    extensionId: pairingExtensionId(),
     profileId: identity.profileId,
     profileName: identity.profileName,
   });

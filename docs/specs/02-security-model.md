@@ -83,7 +83,7 @@ Four refusals are structural rather than policy, and no approval overrides them:
   a source test enforces its absence. Every action is a typed operation.
 - **No typing into credential fields.** Password, one-time-code, and payment
   fields are refused in the page and again in the Worker.
-- **No privileged surfaces.** `chrome://`, `chrome-extension://`, `devtools://`,
+- **No privileged surfaces.** `chrome://`, `chrome-extension://`, `moz-extension://`, `devtools://`,
   `file://`, `view-source:`, and Aevra's own Admin UI are refused outright, never
   ticketed - otherwise an agent could re-permission itself through the UI it is
   driving.

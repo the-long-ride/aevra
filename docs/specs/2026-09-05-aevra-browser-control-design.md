@@ -94,7 +94,7 @@ Rationale: the worker must verify the token without reading the core store — t
 
 Worker binds `ws://127.0.0.1:47833` (`AEVRA_BROWSER_PORT`), **bound to 127.0.0.1, never 0.0.0.0**.
 
-MV3 service workers cannot set WebSocket headers, so authentication is the first frame: `{type:'auth', token}` within 3 seconds or the socket closes. The worker additionally pins the `Origin: chrome-extension://<id>` header against the paired extension id, so another local process holding a stolen token still fails.
+MV3 service workers cannot set WebSocket headers, so authentication is the first frame: `{type:'auth', token}` within 3 seconds or the socket closes. The worker additionally pins the `Origin` header (`chrome-extension://<id>`, or `moz-extension://<uuid>` on Firefox, where the id is the per-install UUID) against the paired extension id, so another local process holding a stolen token still fails.
 
 ### 4.3 Frames
 
@@ -129,7 +129,7 @@ New `browser.control`, off by default, granted per workspace like `commands.run`
 
 Every operation resolves the target tab's origin into one of three classes:
 
-- **BLOCKED** (default, editable): `chrome://*`, `chrome-extension://*`, the Aevra web UI itself, and the extension's own options page. Non-negotiable by design — otherwise the agent can re-permission itself through Aevra's own UI.
+- **BLOCKED** (default, editable): `chrome://*`, `chrome-extension://*`, `moz-extension://*`, the Aevra web UI itself, and the extension's own options page. Non-negotiable by design — otherwise the agent can re-permission itself through Aevra's own UI.
 - **SENSITIVE** (default list plus user additions): banking, email, cloud consoles, identity providers, and any page containing a password field.
 - **NORMAL**: everything else.
 

@@ -192,7 +192,7 @@ test('McpIngressServer caches tools/list with ETag/304/gzip and invalidates on s
   }
 });
 
-test('OperationService write merges via cross-session ReadVersionCache and invalidates on delete', async () => {
+test('OperationService write merges via cross-session ReadVersionCache and keeps merge bases after delete', async () => {
   const reads = new ReadVersionCache(32);
   const conn = {
     connectionKind: 'oauth',
@@ -256,6 +256,7 @@ test('OperationService write merges via cross-session ReadVersionCache and inval
   );
   assert.ok(reads.stats().crossSessionHits >= 2);
 
+  // Snapshots are content-hash keyed merge bases; a delete leaves them to LRU eviction.
   await opService.delete('ses-rotated', { path: '/doc.txt', recursive: false });
-  assert.equal(reads.get('ses-rotated', 'w1', '/doc.txt', 'h3', scopeKey), null);
+  assert.equal(reads.get('ses-rotated', 'w1', '/doc.txt', 'h3', scopeKey)?.content, writtenContent);
 });

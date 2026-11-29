@@ -137,7 +137,10 @@ export class BrowserPairingService {
       throw failure('PAIRING_CODE_INVALID', 'Pairing code is invalid or expired');
     }
     if (!validExtensionId(input.extensionId)) {
-      throw failure('EXTENSION_ID_INVALID', 'Extension id is not a Chromium extension id');
+      throw failure(
+        'EXTENSION_ID_INVALID',
+        'Extension id is not a Chromium or Firefox extension id',
+      );
     }
     if (!PROFILE_ID.test(String(input.profileId ?? ''))) {
       throw failure('PROFILE_ID_INVALID', 'Browser profile id is invalid');

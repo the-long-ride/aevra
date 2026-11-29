@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   detectInstalledApps,
   isInstallerExe,
+  mergeUninstallOutputs,
   parseUninstallBlocks,
   resolveExecutablePath,
   toDetectedApp,
@@ -102,13 +103,19 @@ test('detectInstalledApps never reports a mangled name or a duplicate basename',
   assert.equal(new Set(basenames).size, basenames.length);
 });
 
-test('a basename collision resolves by name, not by which hive was read first', async () => {
+test('a basename collision resolves by name, not by which hive was read first', () => {
   // Determinism is the point: the same machine must produce the same label on
   // every scan, rather than one decided by HKLM/WOW6432Node/HKCU ordering.
-  const first = await detectInstalledApps();
-  const second = await detectInstalledApps();
-  assert.deepEqual(
-    first.map((app) => `${app.exeBasename}:${app.displayName}`),
-    second.map((app) => `${app.exeBasename}:${app.displayName}`),
-  );
+  // Fixed hive outputs keep this independent of live registry timing.
+  const hive = (key: string, name: string) => `
+HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${key}
+    DisplayName    REG_SZ    ${name}
+    DisplayIcon    REG_SZ    C:\\Program Files\\${key}\\shared.exe,0
+`;
+  const zeta = hive('Zeta', 'Zeta Editor');
+  const alpha = hive('Alpha', 'Alpha Editor');
+  const labels = (outputs: string[]) =>
+    mergeUninstallOutputs(outputs).map((app) => `${app.exeBasename}:${app.displayName}`);
+  assert.deepEqual(labels([zeta, alpha]), ['shared.exe:Alpha Editor']);
+  assert.deepEqual(labels([alpha, zeta]), ['shared.exe:Alpha Editor']);
 });

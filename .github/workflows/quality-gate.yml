@@ -118,7 +118,9 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: aevra-extension
-          path: apps/extension/build/aevra-extension.zip
+          path: |
+            apps/extension/build/aevra-extension.zip
+            apps/extension/build/aevra-extension-firefox.zip
           if-no-files-found: error
 
   browser-parity:

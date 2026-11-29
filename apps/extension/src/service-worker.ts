@@ -1,4 +1,5 @@
 import { clearConsoleLogs, createChromeBridge, recordConsoleLog } from './bridge.js';
+import { senderOrigin } from './console-logs.js';
 import { ExtensionRpc } from './rpc.js';
 import { matchesPairingOrigin } from './pairing-response.js';
 
@@ -26,11 +27,13 @@ export function startServiceWorker(): ExtensionRpc {
       sendResponse?: (response?: unknown) => void,
     ) => {
       if (message?.type === 'aevra:console') {
-        // Only the browser's top-frame sender identity is authoritative; fall back to tab id when Firefox omits documentId.
+        // Only the browser's top-frame sender identity is authoritative. Firefox may omit documentId: fall back
+        // to the tab id and record the page origin so reads can reject logs of an earlier page in the tab.
         if (sender?.tab?.id !== undefined && sender.frameId === 0)
           recordConsoleLog(String(message.text ?? ''), String(message.level ?? 'log'), {
             tabId: sender.tab.id,
             documentId: sender.documentId ?? `tab-${sender.tab.id}`,
+            origin: senderOrigin(sender),
           });
       }
       if (message?.type === 'aevra:paired' || message?.type === 'aevra:connect') {

@@ -88,6 +88,34 @@ test('a malformed extension id is rejected before any token is minted', async ()
   );
 });
 
+test('a Firefox extension uuid is accepted and the token is bound to it', async () => {
+  const firefoxId = '0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d';
+  const { subject, secret } = service();
+  const { code } = subject.createCode();
+  const result = await subject.redeem(pairingInput(code, firefoxId));
+  const claims = verifyExtensionToken(deriveBrowserTokenKey(secret), result.token, {
+    epoch: subject.epoch(),
+  });
+  assert.equal(claims.extensionId, firefoxId);
+  assert.equal(subject.pairedExtensionId(), firefoxId);
+});
+
+test('Firefox gecko ids, braced and uppercase uuids are not extension ids', async () => {
+  for (const bad of [
+    'aevra-browser@the-long-ride.dev',
+    '{0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d}',
+    '0A1B2C3D-4E5F-6A7B-8C9D-0E1F2A3B4C5D',
+  ]) {
+    const { subject } = service();
+    const { code } = subject.createCode();
+    await assert.rejects(
+      () => subject.redeem(pairingInput(code, bad)),
+      hasCode('EXTENSION_ID_INVALID'),
+      bad,
+    );
+  }
+});
+
 test('the minted token verifies against the derived key at the current epoch', async () => {
   const { subject, secret } = service();
   const { code } = subject.createCode();

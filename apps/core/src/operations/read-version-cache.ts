@@ -119,12 +119,6 @@ export class ReadVersionCache {
     return null;
   }
 
-  invalidatePath(workspaceId: string, path: string) {
-    for (const [k, v] of [...this.items]) {
-      if (v.workspaceId === workspaceId && v.path === path) this.evictKey(k);
-    }
-  }
-
   clearSession(sessionId: string) {
     for (const [k, v] of [...this.items]) {
       if (v.sessionId === sessionId) this.evictKey(k);

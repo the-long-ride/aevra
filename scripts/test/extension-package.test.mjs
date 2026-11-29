@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { storeZip } from '../lib/zip.mjs';
 import {
   EXTENSION_ROOT,
+  archiveEntries,
   extensionEntries,
+  firefoxEntries,
   normalizeVersion,
   packagedFirefoxManifest,
   packagedManifest,
   shipsInExtension,
+  staleOutputs,
 } from '../lib/extension-package.mjs';
 
 const MANIFEST = {
@@ -158,4 +162,46 @@ test('packagedFirefoxManifest converts MV3 background/options, drops debugger, a
   assert.deepEqual(manifest.browser_specific_settings, {
     gecko: { id: 'aevra-browser@the-long-ride.dev', strict_min_version: '121.0' },
   });
+});
+
+/** Reads entry names back from the zip's central directory. */
+function zipNames(zip) {
+  const end = zip.length - 22;
+  assert.equal(zip.readUInt32LE(end), 0x06054b50);
+  const count = zip.readUInt16LE(end + 10);
+  const names = [];
+  let at = zip.readUInt32LE(end + 16);
+  for (let index = 0; index < count; index++) {
+    const nameLength = zip.readUInt16LE(at + 28);
+    names.push(zip.toString('utf8', at + 46, at + 46 + nameLength));
+    at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+  }
+  return names;
+}
+
+test('the Firefox zip keeps manifest.json at the archive root, the Chrome zip nests it', () => {
+  const entries = extensionEntries({
+    emitted: [{ name: 'apps/extension/src/service-worker.js', data: Buffer.from('sw') }],
+    manifest: MANIFEST,
+    optionsHtml: '<!doctype html>',
+    version: '1.0.0',
+  });
+  const firefox = firefoxEntries(entries, MANIFEST, '1.0.0');
+  const firefoxNames = zipNames(storeZip(archiveEntries(firefox)));
+  assert.ok(firefoxNames.includes('manifest.json'));
+  assert.ok(firefoxNames.every((name) => !name.startsWith('aevra-extension')));
+  const manifest = JSON.parse(String(firefox.find((entry) => entry.name === 'manifest.json').data));
+  assert.ok(manifest.browser_specific_settings.gecko.id);
+
+  const chromeNames = zipNames(storeZip(archiveEntries(entries, 'aevra-extension')));
+  assert.ok(chromeNames.includes('aevra-extension/manifest.json'));
+  assert.equal(chromeNames.includes('manifest.json'), false);
+});
+
+test('a Firefox-only build clears only the Firefox outputs, a full build clears everything', () => {
+  assert.deepEqual(staleOutputs('out', true), [
+    'out/aevra-extension-firefox',
+    'out/aevra-extension-firefox.zip',
+  ]);
+  assert.deepEqual(staleOutputs('out', false), ['out']);
 });

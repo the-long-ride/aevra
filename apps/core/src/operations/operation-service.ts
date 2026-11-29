@@ -178,16 +178,20 @@ export class OperationService {
       } as any);
       this.operations.updateState(operationId, 'SUCCEEDED', result.value);
       const targetPath = cur.path || input.path;
-      this.reads?.invalidatePath?.(lease.workspaceId, targetPath);
-      this.reads?.put?.({
-        sessionId,
-        workspaceId: lease.workspaceId,
-        path: targetPath,
-        hash: afterHash,
-        content,
-        storedAt: Date.now(),
-        ...(scopeKey ? { scopeKey } : {}),
-      });
+      // Old-hash snapshots stay: other sessions still need them as 3-way merge bases.
+      // Like reads, only NORMAL files are cached (a missing label counts as NORMAL).
+      const sensitivity = cur.sensitivity;
+      if (sensitivity !== 'SECRET' && sensitivity !== 'SENSITIVE') {
+        this.reads?.put?.({
+          sessionId,
+          workspaceId: lease.workspaceId,
+          path: targetPath,
+          hash: afterHash,
+          content,
+          storedAt: Date.now(),
+          ...(scopeKey ? { scopeKey } : {}),
+        });
+      }
       this.audit.append({
         sessionId,
         workspaceId: lease.workspaceId,

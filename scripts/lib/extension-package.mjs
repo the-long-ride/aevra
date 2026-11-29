@@ -117,3 +117,31 @@ export function extensionEntries({
   }
   return entries;
 }
+
+export const CHROME_FOLDER = 'aevra-extension';
+export const FIREFOX_FOLDER = 'aevra-extension-firefox';
+
+/**
+ * Chrome's zip nests everything under one folder so unzipping yields a single
+ * directory for Load unpacked. Firefox needs `manifest.json` at the zip root
+ * (about:debugging and addons.mozilla.org both reject a nested one), so its
+ * archive carries the bare entry names.
+ */
+export function archiveEntries(entries, folder) {
+  return folder ? entries.map((entry) => ({ ...entry, name: `${folder}/${entry.name}` })) : entries;
+}
+
+/** Swaps in the Firefox manifest; every other entry is shared with Chrome. */
+export function firefoxEntries(entries, manifest, version) {
+  const data = Buffer.from(
+    `${JSON.stringify(packagedFirefoxManifest(manifest, version), null, 2)}\n`,
+    'utf8',
+  );
+  return entries.map((entry) => (entry.name === 'manifest.json' ? { ...entry, data } : entry));
+}
+
+/** What a build clears first: a Firefox-only build must not delete the Chrome output. */
+export function staleOutputs(outRoot, firefoxOnly) {
+  if (!firefoxOnly) return [outRoot];
+  return [FIREFOX_FOLDER, `${FIREFOX_FOLDER}.zip`].map((name) => `${outRoot}/${name}`);
+}

@@ -215,7 +215,7 @@ still apply.
   and other credential-shaped input values are omitted from extension snapshots;
   typing to those fields is refused in the content script and again in the worker. This is not
   policy-configurable and approval cannot override it — you type those yourself.
-- **No privileged surfaces.** `chrome://`, `chrome-extension://`, `devtools://`,
+- **No privileged surfaces.** `chrome://`, `chrome-extension://`, `moz-extension://`, `devtools://`,
   `file://`, `view-source:` and Aevra's own admin UI are refused outright, never
   ticketed. Otherwise an agent could re-permission itself through Aevra's UI.
 - **No screenshots of sensitive origins.** Pixels cannot be DLP-redacted, so

@@ -10,12 +10,19 @@
 ### Changed
 
 - Improve Gemini Web OAuth and MCP interoperability, including discovery, HTTP session handling, and connection timeouts.
-- Cache MCP metadata responses and eligible file reads, with invalidation on relevant changes.
+- Cache MCP metadata responses (invalidated when connector profiles or tool switches change) and reuse eligible file reads across sessions of the same connection as merge bases.
 - Improve confirmation dialogs, command previews, and command explanations.
+- Enforce Node test-fixture typechecking in `npm run typecheck` (`tsconfig.coverage.json --noEmit`) and attach `aevra-extension-firefox.zip` in quality/release workflows.
 
 ### Fixed
 
 - Fix the integration-test fixtures so strict TypeScript compilation can run before Node coverage.
+- Firefox extensions can pair: the extension socket and pairing accept an exact `moz-extension://<uuid>` origin, and the Firefox extension pairs with its per-install UUID instead of its gecko id. `moz-extension:` pages are blocked from agent control, like `chrome-extension:` pages.
+- A stale write or patch auto-merges again when another session changed the file: writes no longer evict other sessions' read snapshots, which are keyed by content hash. Post-write snapshots skip `SENSITIVE` and `SECRET` files, as reads do.
+- Firefox console logs without a `documentId` are returned only for the current page origin, and never for opaque (`null`) origins, so a page cannot read logs from an earlier page in the same tab.
+- `aevra-extension-firefox.zip` carries `manifest.json` at its root, and `npm run build:extension:firefox` no longer deletes the Chrome build.
+- CI: retry the transient macOS CDP "Not attached to an active page" error on navigate, history and snapshot, and mock the npm version check in the UI parity tests.
+- The installed-apps collision test checks the merge rule on fixed registry output instead of two live scans that could time out.
 
 ## [1.3.2] - 2026-10-30
 
