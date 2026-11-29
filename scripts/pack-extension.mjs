@@ -2,7 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { storeZip } from './lib/zip.mjs';
-import { extensionEntries, packagedFirefoxManifest } from './lib/extension-package.mjs';
+import {
+  CHROME_FOLDER,
+  FIREFOX_FOLDER,
+  archiveEntries,
+  extensionEntries,
+  firefoxEntries,
+  staleOutputs,
+} from './lib/extension-package.mjs';
 
 // Packages the MV3 extension as plain compiled JavaScript: an unpacked tree to
 // load straight from disk, and a zip of the same tree to publish. There is no
@@ -99,38 +106,29 @@ const entries = extensionEntries({
   icons,
 });
 
-rmSync(outRoot, { recursive: true, force: true });
+// A Firefox-only build leaves the Chrome output alone.
+for (const stale of staleOutputs(outRoot, firefoxOnly))
+  rmSync(stale, { recursive: true, force: true });
+mkdirSync(outRoot, { recursive: true });
 if (!firefoxOnly) {
-  const unpacked = path.join(outRoot, 'aevra-extension');
+  const unpacked = path.join(outRoot, CHROME_FOLDER);
   writeTree(unpacked, entries);
 
-  const archive = path.join(outRoot, 'aevra-extension.zip');
+  const archive = path.join(outRoot, `${CHROME_FOLDER}.zip`);
   // Nested under `aevra-extension/` so unzipping anywhere yields one folder to
   // point Chrome's Load unpacked at, rather than scattering files where the user
   // happened to be standing.
-  writeFileSync(
-    archive,
-    storeZip(entries.map((entry) => ({ ...entry, name: `aevra-extension/${entry.name}` }))),
-  );
+  writeFileSync(archive, storeZip(archiveEntries(entries, CHROME_FOLDER)));
 
   console.log(`[pack-extension] unpacked: ${unpacked}`);
   console.log(`[pack-extension] zip: ${archive}`);
 }
 
-const firefoxManifest = `${JSON.stringify(packagedFirefoxManifest(manifest, version), null, 2)}\n`;
-const firefoxEntries = entries.map((entry) =>
-  entry.name === 'manifest.json'
-    ? { name: 'manifest.json', data: Buffer.from(firefoxManifest, 'utf8') }
-    : entry,
-);
-const firefoxUnpacked = path.join(outRoot, 'aevra-extension-firefox');
-writeTree(firefoxUnpacked, firefoxEntries);
-const firefoxArchive = path.join(outRoot, 'aevra-extension-firefox.zip');
-writeFileSync(
-  firefoxArchive,
-  storeZip(
-    firefoxEntries.map((entry) => ({ ...entry, name: `aevra-extension-firefox/${entry.name}` })),
-  ),
-);
+const firefoxFiles = firefoxEntries(entries, manifest, version);
+const firefoxUnpacked = path.join(outRoot, FIREFOX_FOLDER);
+writeTree(firefoxUnpacked, firefoxFiles);
+const firefoxArchive = path.join(outRoot, `${FIREFOX_FOLDER}.zip`);
+// Entries sit at the zip root: Firefox requires manifest.json there.
+writeFileSync(firefoxArchive, storeZip(archiveEntries(firefoxFiles)));
 console.log(`[pack-extension] firefox-unpacked: ${firefoxUnpacked}`);
 console.log(`[pack-extension] firefox-zip: ${firefoxArchive}`);
