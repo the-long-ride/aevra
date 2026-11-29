@@ -209,8 +209,13 @@ export function toDetectedApp(values: Record<string, string>): DetectedApp | nul
 export async function detectInstalledApps(): Promise<DetectedApp[]> {
   if (process.platform !== 'win32') return [];
   const results = await Promise.all(UNINSTALL_KEYS.map(queryUninstallKey));
+  return mergeUninstallOutputs(results.map(({ output }) => output));
+}
+
+/** Collapses the per-hive `reg query` outputs into one row per exe basename, sorted by name. */
+export function mergeUninstallOutputs(outputs: readonly string[]): DetectedApp[] {
   const seen = new Map<string, DetectedApp>();
-  for (const { output } of results) {
+  for (const output of outputs) {
     for (const values of parseUninstallBlocks(output)) {
       const app = toDetectedApp(values);
       if (!app) continue;
