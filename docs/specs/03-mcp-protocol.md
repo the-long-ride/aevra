@@ -51,6 +51,23 @@ Stable public tools advertise closed `inputSchema` definitions and an `outputSch
 - Tools are organized into groups: `core` (always enabled), `files`, `commands`, `git`, `changes`, `skills`, `browser`, `desktop`, `control`, and `upstream`.
 - Connector profiles configure enabled groups and `resultFormat` (`both` [default], `text`, or `structured`) per client. Invoking a tool in a disabled group fails with `TOOL_GROUP_DISABLED`.
 
+### Local Code Mode (experimental)
+
+Local Code Mode is disabled unless `execution.settings.codeModeEnabled` is the boolean `true` (Settings > Execution, or authenticated `PATCH /api/execution-settings`). When enabled, `code_mode` is available on MCP transports unless disabled by the connector profile. An explicit connector enable cannot override the global off setting. The next `tools/list` picks up a changed setting, including previously cached catalogs. Existing direct calls keep their behavior.
+
+The tool accepts at most 1 KiB and one to four assignments to fixed local readers with empty arguments. End with `return name;`, `return name.field;`, or an array of two to four such references. A complete preflight example:
+
+```js
+const gateway = await tools.aevra_status({});
+const access = await tools.workspace_lease_summary({});
+return [gateway.ready, access.selection, access.fileReadGrantCount, access.fileReadToolVisible];
+```
+
+- `aevra_status` reports `ready` and `workspaceCount`.
+- `workspace_lease_summary` reports `workspaceCount`, a `selection` state (`none`, `single`, or `multiple`), `fileReadGrantCount` (active leases with a baseline file-read grant), and `fileReadToolVisible` (whether `file_read_many` is in this connector's tool surface). Use these to decide whether to ask for workspace access, choose an explicit workspace, or check the connector's tool settings. Baseline grants and tool visibility do not guarantee that any file operation will be allowed.
+
+The readers share one live snapshot of already-active leases belonging to the authenticated session and actor. They exclude expired leases and don't restore, extend, or revoke them. Names, paths, IDs, exact expiry times, secrets, and other sessions aren't exposed. All syntax is validated before reading. There is no general JavaScript execution, arbitrary tool dispatch, remote service check, hook invocation, or host/browser/desktop access on this path.
+
 ### Result shaping
 
 Results are compacted once at the MCP edge before serialization:
