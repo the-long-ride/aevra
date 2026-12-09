@@ -22,6 +22,7 @@ export function ExecutionSettings({
         ...value,
         workspaceDrainMs: Number(value.workspaceDrainMs),
         searchMaxQueries: Number(value.searchMaxQueries),
+        codeModeEnabled: value.codeModeEnabled === 'on',
       });
       success('Execution settings saved.');
       await onChanged();
@@ -72,6 +73,18 @@ export function ExecutionSettings({
             />
           </label>
         </div>
+        <label className="field">
+          <span>Local Code Mode (experimental)</span>
+          <input
+            type="checkbox"
+            name="codeModeEnabled"
+            defaultChecked={execution.codeModeEnabled === true}
+          />
+          <small>
+            Allow connected MCP clients to check gateway readiness and their current workspace
+            leases.
+          </small>
+        </label>
         {backend === 'native' ? (
           <p className="execution-warning" role="status">
             Direct computer access — no container isolation. Commands still pass through Aevra

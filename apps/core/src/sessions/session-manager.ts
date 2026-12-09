@@ -28,6 +28,7 @@ import {
   type GrantSource,
   type SessionScope,
 } from './session-connection-scope.js';
+import { workspaceAccessReader } from './workspace-access-preview.js';
 import { disableYoloSession, enableYoloSession, isYoloSession } from './session-yolo.js';
 import type {
   ConnectionTicketLike,
@@ -38,10 +39,12 @@ import type {
 } from './session-types.js';
 export type { SecuritySession, SessionResolution, WorkspaceLease } from './session-types.js';
 const systemClock: Clock = { now: () => new Date() };
-
 export class SessionManager {
   private sessions = new Map<string, SecuritySession>();
   private leaseRows = new Map<string, WorkspaceLease>();
+  readonly previewWorkspaceAccess = workspaceAccessReader(this.sessions, this.leaseRows, () =>
+    this.clock.now().getTime(),
+  );
   private yoloSessions = new Set<string>();
   private pendingRememberedRestore = new Set<string>();
   private disconnectedIdentities = new Map<string, DisconnectedIdentity>();

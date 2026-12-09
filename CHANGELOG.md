@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add an opt-in local Code Mode for gateway readiness and current-session workspace lease preflight.
 - Add Firefox browser extension packaging and compatibility fixes.
 - Add connector-specific tool enable/disable overrides to the dashboard and MCP registry.
 

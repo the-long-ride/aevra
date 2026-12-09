@@ -1,5 +1,6 @@
 import { advertisedToolDefinitions } from './registry-advertised.js';
-import { asToolError } from './errors.js';
+import { LOCAL_CODE_MODE_TOOL } from './local-code-mode.js';
+import { AevraToolError, asToolError } from './errors.js';
 import { splitImageContent, type McpImageBlock } from './mcp-image-content.js';
 import {
   assertToolAvailable,
@@ -68,7 +69,14 @@ export async function handleJsonRpc(
         id,
         result: {
           tools: filterAvailableTools(
-            [...advertisedToolDefinitions(), ...upstream],
+            [
+              ...advertisedToolDefinitions(),
+              ...(service.localCodeMode?.enabled() === true &&
+              !options.profile?.disabledTools?.includes('code_mode')
+                ? [LOCAL_CODE_MODE_TOOL]
+                : []),
+              ...upstream,
+            ],
             serviceDisabledTools(service),
             options.profile,
           ),
@@ -155,10 +163,15 @@ export async function handleJsonRpc(
       const name = String(body.params?.name ?? ''),
         args = body.params?.arguments ?? {};
       assertToolAvailable(name, serviceDisabledTools(service), options.profile);
+      if (name === 'code_mode' && !service.localCodeMode) {
+        throw new AevraToolError('TOOL_DISABLED', 'Local Code Mode is off for this connection.');
+      }
+      const raw =
+        name === 'code_mode'
+          ? await service.localCodeMode.call(sessionId, args, options.profile)
+          : await service.call(sessionId, name, args, options.profile);
       // Image blocks ride beside the result, never inside its text or structuredContent.
-      const { data, images } = splitImageContent(
-        await service.call(sessionId, name, args, options.profile),
-      );
+      const { data, images } = splitImageContent(raw);
       const shaped = shapeToolResult(name, args, data);
       if (shaped.savedChars || shaped.savedTokens)
         options.onSaved?.(shaped.savedChars, shaped.savedTokens);

@@ -158,6 +158,7 @@ export const handleSettingsRoutes: AdminRouteHandler = async (req, res, url, con
         cachePolicy: 'workspace',
         workspaceDrainMs: 60000,
         searchMaxQueries: 8,
+        codeModeEnabled: false,
       }) ?? {},
     );
     return true;
@@ -165,6 +166,12 @@ export const handleSettingsRoutes: AdminRouteHandler = async (req, res, url, con
 
   if (path === '/api/execution-settings' && method === 'PATCH') {
     const input = await readAdminBody(req);
+    if ('codeModeEnabled' in input && typeof input.codeModeEnabled !== 'boolean') {
+      sendAdminResponse(res, 400, {
+        error: { code: 'INVALID_REQUEST', message: 'codeModeEnabled must be a boolean' },
+      });
+      return true;
+    }
     const current = context.settings?.get?.('execution.settings', {}) ?? {};
     const searchMaxQueries = Math.max(1, Math.min(32, Number(input.searchMaxQueries) || 8));
     const value = { ...current, ...input, searchMaxQueries };
