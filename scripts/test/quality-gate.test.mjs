@@ -248,10 +248,10 @@ test('Code Mode runner is required in portability before release collects valida
     workflow.indexOf('  portability:'),
     workflow.indexOf('  desktop-helper:'),
   );
-  assert.match(portability, /rustup toolchain install 1\.96\.0[^\n]*wasm32-wasip1/);
+  assert.match(portability, /rustup toolchain install 1\.97\.1[^\n]*wasm32-wasip1/);
   assert.match(
     portability,
-    /npm run build:code-mode[\s\S]*npm run test:portability[\s\S]*AEVRA_REQUIRE_CODE_MODE_TESTS: '1'/,
+    /RUSTUP_TOOLCHAIN=1\.97\.1 npm run build:code-mode[\s\S]*npm run test:portability[\s\S]*AEVRA_REQUIRE_CODE_MODE_TESTS: '1'/,
   );
   assert.match(
     portability,

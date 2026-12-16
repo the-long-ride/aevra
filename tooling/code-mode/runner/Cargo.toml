@@ -20,8 +20,8 @@ required-features = ["compile-guest"]
 
 [dependencies]
 anyhow = "1.0"
-wasmtime = { version = "=49.0.7", default-features = false, features = ["runtime", "std"] }
-wasmtime-wasi = { version = "=49.0.7", default-features = false, features = ["p1"], optional = true }
+wasmtime = { version = "=50.0.4", default-features = false, features = ["runtime", "std"] }
+wasmtime-wasi = { version = "=50.0.4", default-features = false, features = ["p1"], optional = true }
 
 [profile.release]
 strip = true

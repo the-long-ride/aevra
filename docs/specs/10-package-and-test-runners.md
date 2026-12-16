@@ -18,7 +18,7 @@ check after the production build.
 ## Local Code Mode runner packaging
 
 `npm run build:code-mode` builds the fixed Boa guest for `wasm32-wasip1` using the
-locked dependencies. CI uses Rust 1.96.0. The build-only precompiler produces
+locked dependencies. CI uses Rust 1.97.1 with the exact Wasmtime and WASI 50.0.4 pair. The build-only precompiler produces
 an AOT artifact for the same native target and Wasmtime configuration. The
 runtime-only launcher embeds it; no caller-supplied guest artifact or compiler
 is shipped. The npm allowlist includes the platform launcher and its manifest

@@ -6,6 +6,11 @@
 
 - Add experimental, off-by-default local JavaScript Code Mode. It can combine gateway readiness and current-session workspace lease counts without access to files, commands, network, or upstream tools. npm release packages include verified runners for Linux x64, macOS arm64, and Windows x64; other platforms keep the ordinary tools.
 
+### Security
+
+- Update the Code Mode runner and its build-only precompiler together to the patched Wasmtime/WASI 50.0.4 pair.
+- Update affected native helper and JavaScript development dependencies.
+
 ## [1.3.3] - 2026-11-29
 
 ### Added
