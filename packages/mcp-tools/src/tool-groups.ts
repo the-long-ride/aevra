@@ -9,6 +9,7 @@ export const TOOL_GROUPS = [
   'browser',
   'desktop',
   'control',
+  'code_mode',
   'upstream',
 ] as const;
 export type ToolGroup = (typeof TOOL_GROUPS)[number];
@@ -42,6 +43,7 @@ export function toolGroupOf(name: string): 'core' | ToolGroup {
   }
   if (name.startsWith('browser_')) return 'browser';
   if (name.startsWith('desktop_')) return 'desktop';
+  if (name === 'code_mode' || name === 'code_mode_search') return 'code_mode';
   if (name.startsWith('control_')) return 'control';
   return 'core';
 }

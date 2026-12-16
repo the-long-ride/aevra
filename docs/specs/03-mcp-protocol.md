@@ -53,20 +53,22 @@ Stable public tools advertise closed `inputSchema` definitions and an `outputSch
 
 ### Local Code Mode (experimental)
 
-Local Code Mode is disabled unless `execution.settings.codeModeEnabled` is the boolean `true` (Settings > Execution, or authenticated `PATCH /api/execution-settings`). When enabled, `code_mode` is available on MCP transports unless disabled by the connector profile. An explicit connector enable cannot override the global off setting. The next `tools/list` picks up a changed setting, including previously cached catalogs. Existing direct calls keep their behavior.
+The off-by-default **Settings > Execution** switch requires a verified application-shipped runner before the MCP catalog advertises `code_mode` and `code_mode_search`. A connector can disable either tool; connector overrides cannot enable a missing runner or override the global off setting. Direct tools are unchanged.
 
-The tool accepts at most 1 KiB and one to four assignments to fixed local readers with empty arguments. End with `return name;`, `return name.field;`, or an array of two to four such references. A complete preflight example:
+Search via `code_mode_search({query})` for the two read capabilities. Send a JavaScript async-function body as `code_mode({code})`; it can branch, transform or combine results, and return JSON without surfacing individual tool reads or any console stream. Example:
 
 ```js
-const gateway = await tools.aevra_status({});
-const access = await tools.workspace_lease_summary({});
-return [gateway.ready, access.selection, access.fileReadGrantCount, access.fileReadToolVisible];
+const workspace = await tools.workspace_lease_summary({});
+if (workspace.fileReadGrantCount === 0) return { ready: false };
+const status = await tools.aevra_status({});
+return { ready: status.ready, selection: workspace.selection };
 ```
 
-- `aevra_status` reports `ready` and `workspaceCount`.
-- `workspace_lease_summary` reports `workspaceCount`, a `selection` state (`none`, `single`, or `multiple`), `fileReadGrantCount` (active leases with a baseline file-read grant), and `fileReadToolVisible` (whether `file_read_many` is in this connector's tool surface). Use these to decide whether to ask for workspace access, choose an explicit workspace, or check the connector's tool settings. Baseline grants and tool visibility do not guarantee that any file operation will be allowed.
+The broker projects the current session's active lease counts and selection, never names, paths, credentials, file contents, or any other session. Empty object arguments are required. The broker checks the live opt-in, session identity and observed aggregate snapshot during execution and before returning; a changed snapshot fails closed. No upstream dispatch, write, grant, command, OS, browser, or network operation is exposed.
 
-The readers share one live snapshot of already-active leases belonging to the authenticated session and actor. They exclude expired leases and don't restore, extend, or revoke them. Names, paths, IDs, exact expiry times, secrets, and other sessions aren't exposed. All syntax is validated before reading. There is no general JavaScript execution, arbitrary tool dispatch, remote service check, hook invocation, or host/browser/desktop access on this path.
+A fresh process runs a fixed Boa WebAssembly guest under a Wasmtime store for every call. The guest sees only two protocol pipes, no inherited environment, arguments, filesystem mounts, or sockets. The parent bounds runtime, calls, frame size, result size and concurrent executions; the guest host also bounds execution fuel, stack and memory. Broker errors never disclose internal content. The package-local runtime is optional and never downloaded or searched via PATH at request time.
+
+For development, install the pinned Rust toolchain and the `wasm32-wasip1` target, then run `npm run build:code-mode` before testing. The build stages a native launcher and manifest for this OS/architecture. Release packages bundle validated runners for Linux x64, macOS arm64 and Windows x64; other unbundled platforms continue to use the ordinary tools. No binaries are committed. Unbundled installs leave the feature unavailable even if the switch is on. Restart the daemon after replacing the installed runner. See [runner protocol](../../tooling/code-mode/README.md).
 
 ### Result shaping
 

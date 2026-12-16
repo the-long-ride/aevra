@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const npmCli = [
@@ -86,6 +86,34 @@ try {
   const packageRoot = join(installRoot, 'node_modules', '@the-long-ride', 'aevra');
   const missingImports = missingRelativeImports(packageRoot);
   assert.deepEqual(missingImports, [], `Missing packaged imports:\n${missingImports.join('\n')}`);
+
+  if (process.env.AEVRA_REQUIRE_CODE_MODE_TESTS === '1') {
+    const library = pathToFileURL(
+      join(packageRoot, 'dist/packages/mcp-tools/src/code-mode-package.js'),
+    ).href;
+    const broker = pathToFileURL(
+      join(packageRoot, 'dist/packages/mcp-tools/src/code-mode-runner.js'),
+    ).href;
+    const result = run(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `
+      const { bundledCodeModeRunner } = await import(${JSON.stringify(library)});
+      const { runCodeMode } = await import(${JSON.stringify(broker)});
+      const launch = bundledCodeModeRunner();
+      if (!launch) throw new Error('Verified packaged Code Mode runtime is missing');
+      const result = await runCodeMode({ launch, code: 'const a=await tools.status({}); return a.answer + 1;',
+        methods:['status'], async call() { return {answer:41}; } });
+      if (result !== 42) throw new Error('Unexpected installed Code Mode result');
+      process.stdout.write('sandbox-ok');
+    `,
+      ],
+      installRoot,
+    );
+    assert.equal(result, 'sandbox-ok');
+  }
 
   const installedManifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
   const cli = spawnSync(

@@ -3,6 +3,7 @@ import type { VerifiedRemoteIdentity } from '../auth/cloudflare.js';
 import type { AevraOAuthService } from '../auth/oauth.js';
 import { handleJsonRpc } from '../../../../packages/mcp-tools/src/register.js';
 import type { ConnectorProfile } from '../../../../packages/mcp-tools/src/tool-groups.js';
+import { codeModeCredential, codeModeDelivery } from './code-mode-delivery.js';
 import { responseFailed, type UsageMeter } from '../usage/usage-meter.js';
 import type { McpActivityRecorder } from './activity-recorder.js';
 import type { McpDiagnostics } from './diagnostics.js';
@@ -67,7 +68,8 @@ async function emitHook(
 interface ResponseDelivery {
   req: IncomingMessage;
   /** Receives the final serialized body once the before_response hook has run. */
-  onBody: (body: string) => void;
+  onBody: (body: string, result?: unknown) => void;
+  beforeSend?: (result: unknown) => unknown;
 }
 async function sendHookedResponse(
   res: ServerResponse,
@@ -77,10 +79,11 @@ async function sendHookedResponse(
   payload: unknown,
   delivery?: ResponseDelivery,
 ) {
-  const effective = await emitHook(hooks, 'before_response', context, payload);
+  const hooked = await emitHook(hooks, 'before_response', context, payload);
+  const effective = delivery?.beforeSend ? delivery.beforeSend(hooked) : hooked;
   const body = JSON.stringify(effective) ?? '';
-  delivery?.onBody(body);
-  await sendJsonBody(res, status, body, delivery?.req);
+  delivery?.onBody(body, effective);
+  await sendJsonBody(res, status, body, delivery?.beforeSend ? undefined : delivery?.req);
   await emitHook(hooks, 'response_finished', context, effective);
 }
 
@@ -180,6 +183,7 @@ export async function handleModernRuntimeRequest(
   const token = usage?.begin(identity.actor, body?.method, body?.params?.name, input);
   let savedTokens = 0;
   const profile = deps.connectorProfile?.(identity.actor);
+  const fence = codeModeDelivery(body, res, codeModeCredential(identity, req, deps.oauth));
   try {
     const cacheKey = deps.responseCache
       ? await resolveMetadataCacheKey({
@@ -237,13 +241,17 @@ export async function handleModernRuntimeRequest(
       MODERN_PROTOCOL_VERSION,
       {
         profile,
+        resolveProfile: deps.connectorProfile && (() => deps.connectorProfile?.(identity.actor)),
+        signal: fence?.signal,
+        deliveryGuard: fence?.guard,
+        requireCredential: fence?.requireCredential,
         onSaved: (_chars, tokens) => {
           savedTokens += tokens;
         },
       },
     );
     const result = decorateModernResult(raw, body?.method, deps.oauth?.issuer, body?.params?.name);
-    deps.activity.finish(activity, result);
+    if (!fence) deps.activity.finish(activity, result);
 
     if (
       cacheKey &&
@@ -276,9 +284,11 @@ export async function handleModernRuntimeRequest(
 
     await sendHookedResponse(res, hooks, context, 200, result, {
       req,
-      onBody: (text) => {
+      ...(fence ? { beforeSend: fence.beforeSend } : {}),
+      onBody: (text, effective) => {
+        if (fence) deps.activity.finish(activity, effective);
         if (usage && token)
-          usage.finish(token, text, { savedTokens, failed: responseFailed(result) });
+          usage.finish(token, text, { savedTokens, failed: responseFailed(effective) });
       },
     });
   } catch (error) {
@@ -288,5 +298,7 @@ export async function handleModernRuntimeRequest(
       error: error instanceof Error ? error.message : String(error),
     });
     throw error;
+  } finally {
+    fence?.dispose();
   }
 }

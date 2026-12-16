@@ -1,0 +1,15 @@
+[package]
+name = "aevra-code-mode-guest"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+boa_engine = { version = "=0.22.0", default-features = false }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+panic = "abort"

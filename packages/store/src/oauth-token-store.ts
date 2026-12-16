@@ -89,17 +89,16 @@ export class OAuthTokenStore {
     return this.insertRefreshToken(grant, id, family.expiresAt, createdAt);
   }
 
-  findAccessToken(token: string): OAuthTokenRecord | null {
+  findAccessToken(token: string, pruneExpired = true): OAuthTokenRecord | null {
     const tokenHash = hash(token);
     const row = this.db
       .prepare(`SELECT ${ACCESS_COLUMNS} FROM oauth_access_tokens WHERE token_hash=?`)
       .get(tokenHash) as any | undefined;
     if (!row || !eqHash(tokenHash, String(row.tokenHash))) return null;
-    if (Date.parse(row.expiresAt) <= this.now().getTime()) {
+    if (Date.parse(row.expiresAt) > this.now().getTime()) return this.accessFromRow(row);
+    if (pruneExpired)
       this.db.prepare('DELETE FROM oauth_access_tokens WHERE token_hash=?').run(tokenHash);
-      return null;
-    }
-    return this.accessFromRow(row);
+    return null;
   }
 
   findRefreshToken(token: string): OAuthRefreshTokenRecord | null {

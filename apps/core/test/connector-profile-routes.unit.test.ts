@@ -60,6 +60,7 @@ test('GET lists known actors with their saved profile, the groups and group toke
     'browser',
     'desktop',
     'control',
+    'code_mode',
     'upstream',
   ]);
   assert.ok(json.groupTokens.core > 0 && json.groupTokens.browser > json.groupTokens.git);
@@ -145,4 +146,18 @@ test('a context without a profile store answers 503', async () => {
   );
   assert.equal(res.statusCode, 503);
   assert.equal(JSON.parse(res.body).error.code, 'PROFILES_UNAVAILABLE');
+});
+
+test('admin can save connector-specific Code Mode deny rules', async () => {
+  const { call } = fixture();
+  const path = '/api/connector-profiles/connector%3Aalpha';
+  const result = await call('PUT', path, {
+    toolGroups: ['code_mode'],
+    disabledTools: ['code_mode', 'code_mode_search'],
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.json.profile, {
+    toolGroups: ['code_mode'],
+    disabledTools: ['code_mode', 'code_mode_search'],
+  });
 });

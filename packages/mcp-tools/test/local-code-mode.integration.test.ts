@@ -8,11 +8,17 @@ import { WorkspaceService } from '../../../apps/core/src/workspaces/workspace-se
 import { AevraDatabase } from '../../store/src/database.js';
 import { SessionRepository } from '../../store/src/sessions.js';
 import { WorkspaceRepository } from '../../store/src/workspaces.js';
+import { bundledCodeModeRunner } from '../src/code-mode-package.js';
 import { handleJsonRpc } from '../src/register.js';
 import { McpToolService } from '../src/service.js';
 import type { ConnectorProfile } from '../src/tool-groups.js';
 
-test('Code Mode gates discovery and calls on the live admin switch and authenticated session', async () => {
+const realRunner = bundledCodeModeRunner();
+if (process.env.AEVRA_REQUIRE_CODE_MODE_TESTS === '1')
+  assert.ok(realRunner, 'Expected a verified packaged Code Mode runtime');
+
+test('Code Mode gates discovery and calls on the live admin switch and authenticated session', async (ctx) => {
+  if (!realRunner) return ctx.skip('No packaged sandbox in this local install');
   const db = AevraDatabase.open(':memory:');
   try {
     const workspaces = new WorkspaceService(new WorkspaceRepository(db.raw()));
@@ -83,6 +89,7 @@ test('Code Mode gates discovery and calls on the live admin switch and authentic
     codeModeEnabled = true;
     assert.notEqual(await key(), offKey);
     assert.equal((await list()).filter((name: string) => name === 'code_mode').length, 1);
+    assert.ok((await list()).includes('code_mode_search'));
     assert.deepEqual((await call()).structuredContent, {
       result: { ready: true, workspaceCount: 0 },
     });
@@ -98,7 +105,8 @@ test('Code Mode gates discovery and calls on the live admin switch and authentic
   }
 });
 
-test('Code Mode summarizes only active leases for the authenticated session and never changes grants', async () => {
+test('Code Mode summarizes only active leases for the authenticated session and never changes grants', async (ctx) => {
+  if (!realRunner) return ctx.skip('No packaged sandbox in this local install');
   const now = Date.parse('2026-12-09T07:00:00Z');
   const db = AevraDatabase.open(':memory:');
   try {
@@ -166,7 +174,12 @@ test('Code Mode summarizes only active leases for the authenticated session and 
     const intro =
       'const status = await tools.aevra_status({});\nconst access = await tools.workspace_lease_summary({});';
     assert.deepEqual(
-      (await call(mine.id, intro + '\nreturn [status, access];')).structuredContent,
+      (
+        await call(
+          mine.id,
+          'const access = await tools.workspace_lease_summary({}); if (access.fileReadGrantCount !== 1) return false; const status = await tools.aevra_status({}); return [status, access];',
+        )
+      ).structuredContent,
       {
         result: [
           { ready: true, workspaceCount: 2 },

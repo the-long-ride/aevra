@@ -43,6 +43,7 @@ export type ToolGroup =
   | 'browser'
   | 'desktop'
   | 'control'
+  | 'code_mode'
   | 'upstream';
 export type ResultFormat = 'both' | 'text' | 'structured';
 export interface ConnectorProfile {

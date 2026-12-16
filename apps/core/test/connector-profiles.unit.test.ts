@@ -32,6 +32,7 @@ test('parse omits defaults: all groups and the both format', () => {
         'browser',
         'desktop',
         'control',
+        'code_mode',
         'upstream',
       ],
       resultFormat: 'both',

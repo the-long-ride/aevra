@@ -114,6 +114,14 @@ jobs:
           node scripts/stage-desktop-helpers.mjs helper-artifacts dist/helper desktop-helper-release-assets
           test -d dist/helper
 
+      - name: Stage local Code Mode runners from the validated commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALITY_GATE_RUN_ID: ${{ needs.wait-for-quality-gate.outputs.run-id }}
+        run: |
+          gh run download "$QUALITY_GATE_RUN_ID" --pattern 'code-mode-runner-*' --dir code-mode-artifacts
+          node scripts/stage-code-mode-runners.mjs code-mode-artifacts
+
       - name: Publish to npm (Trusted Publishing / Provenance)
         run: npm publish --provenance --access public --registry=https://registry.npmjs.org
         env:

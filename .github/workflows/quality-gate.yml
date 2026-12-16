@@ -176,7 +176,25 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
+      - name: Install pinned local JavaScript sandbox toolchain
+        shell: bash
+        run: rustup toolchain install 1.96.0 --profile minimal --target wasm32-wasip1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            tooling/code-mode/guest
+            tooling/code-mode/runner
+      - name: Build locked local Code Mode sandbox
+        shell: bash
+        run: RUSTUP_TOOLCHAIN=1.96.0 npm run build:code-mode
       - run: npm run test:portability
+        env:
+          AEVRA_REQUIRE_CODE_MODE_TESTS: '1'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: code-mode-runner-${{ runner.os }}
+          path: code-mode-bin/
+          if-no-files-found: error
 
   desktop-helper:
     name: Desktop helper (${{ matrix.os }})

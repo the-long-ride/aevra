@@ -33,3 +33,5 @@ dist/tests/
 dist/**/test/
 dist/**/*.test.js
 dist/**/*.spec.js
+
+/tooling/code-mode/

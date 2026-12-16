@@ -1,5 +1,4 @@
 import { advertisedToolDefinitions } from './registry-advertised.js';
-import { LOCAL_CODE_MODE_TOOL } from './local-code-mode.js';
 import { AevraToolError, asToolError } from './errors.js';
 import { splitImageContent, type McpImageBlock } from './mcp-image-content.js';
 import {
@@ -42,6 +41,10 @@ function toolEnvelope(
 
 interface RpcOptions {
   profile?: ConnectorProfile | undefined;
+  resolveProfile?: (() => ConnectorProfile | undefined) | undefined;
+  signal?: AbortSignal | undefined;
+  requireCredential?: (() => void) | undefined;
+  deliveryGuard?: ((check: () => void) => void) | undefined;
   onSaved?: ((savedChars: number, savedTokens: number) => void) | undefined;
 }
 
@@ -53,6 +56,7 @@ export async function handleJsonRpc(
   options: RpcOptions = {},
 ) {
   const id = body?.id ?? null;
+  const liveProfile = options.resolveProfile ?? (() => options.profile);
   try {
     if (body?.method === 'ping') return { jsonrpc: '2.0', id, result: {} };
     if (body?.method === 'tools/list') {
@@ -64,6 +68,7 @@ export async function handleJsonRpc(
         isGroupEnabled('upstream', groups) || hasUpstreamOverride
           ? ((await (service as any).upstreamToolDefinitions?.()) ?? [])
           : [];
+      const current = liveProfile();
       return {
         jsonrpc: '2.0',
         id,
@@ -71,14 +76,11 @@ export async function handleJsonRpc(
           tools: filterAvailableTools(
             [
               ...advertisedToolDefinitions(),
-              ...(service.localCodeMode?.enabled() === true &&
-              !options.profile?.disabledTools?.includes('code_mode')
-                ? [LOCAL_CODE_MODE_TOOL]
-                : []),
+              ...(service.localCodeMode?.tools(current) ?? []),
               ...upstream,
             ],
             serviceDisabledTools(service),
-            options.profile,
+            current,
           ),
         },
       };
@@ -163,13 +165,22 @@ export async function handleJsonRpc(
       const name = String(body.params?.name ?? ''),
         args = body.params?.arguments ?? {};
       assertToolAvailable(name, serviceDisabledTools(service), options.profile);
-      if (name === 'code_mode' && !service.localCodeMode) {
+      if ((name === 'code_mode' || name === 'code_mode_search') && !service.localCodeMode) {
         throw new AevraToolError('TOOL_DISABLED', 'Local Code Mode is off for this connection.');
       }
       const raw =
         name === 'code_mode'
-          ? await service.localCodeMode.call(sessionId, args, options.profile)
-          : await service.call(sessionId, name, args, options.profile);
+          ? await service.localCodeMode.call(
+              sessionId,
+              args,
+              liveProfile,
+              options.signal,
+              options.deliveryGuard,
+              options.requireCredential,
+            )
+          : name === 'code_mode_search'
+            ? service.localCodeMode.search(sessionId, args, liveProfile())
+            : await service.call(sessionId, name, args, options.profile);
       // Image blocks ride beside the result, never inside its text or structuredContent.
       const { data, images } = splitImageContent(raw);
       const shaped = shapeToolResult(name, args, data);

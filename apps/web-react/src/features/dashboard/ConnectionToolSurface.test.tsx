@@ -23,6 +23,7 @@ const GROUPS = [
   'browser',
   'desktop',
   'control',
+  'code_mode',
   'upstream',
 ];
 const response = (profile = {}) => ({
