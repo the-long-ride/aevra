@@ -17,7 +17,7 @@ This file tracks remaining product/architecture gaps only. Delivered work belong
 
 ## Current desktop validation
 
-- Linux capture/input: **Ubuntu X11** with XTest/Composite and **GNOME Wayland / KDE KWin 6.6** with explicitly enabled compositor companions and approved helper paths. Real private GNOME 50/Ubuntu 26.04 fixture evidence covers capture/input and authorization; GNOME 46 native CI is configured. See [setup and validation](user-manual/22-wayland-desktop.md). AT-SPI semantic actions remain independently available when the provider can identify the target.
+- **Linux desktop:** Ubuntu X11 retains Composite window capture; foreground pointer and keyboard input are refused. GNOME Wayland and KDE KWin 6.6 support capture and input only after the compositor companion is enabled, access is granted, and the actual helper executable path is approved. A generic Wayland portal grant does not enable these adapters. Real private GNOME 50/Ubuntu 26.04 fixture evidence covers capture/input and authorization; GNOME 46 native CI is configured. See [setup and validation](user-manual/22-wayland-desktop.md). AT-SPI semantic actions remain independently available when the provider can identify the target.
 - macOS capture/input adapters are implemented; native Mac build/runtime acceptance is still required.
 
 ## Planned desktop work

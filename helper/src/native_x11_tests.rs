@@ -1,4 +1,4 @@
-//! Real X server regression: isolated capture, actual XTest events and occlusion.
+//! Private X server regression: isolated capture, occlusion and foreground input refusal.
 //! Explicit ignored run spawns a private Xvfb; it never connects to the user's desktop.
 use crate::backend::ActRequest;
 #[path = "native_x11_races.rs"]
@@ -75,9 +75,13 @@ fn native_x11_capture_and_input() {
             0,
             WindowClass::INPUT_OUTPUT,
             0,
-            &CreateWindowAux::new()
-                .background_pixel(color)
-                .event_mask(EventMask::KEY_PRESS | EventMask::BUTTON_PRESS | EventMask::EXPOSURE),
+            &CreateWindowAux::new().background_pixel(color).event_mask(
+                EventMask::KEY_PRESS
+                    | EventMask::KEY_RELEASE
+                    | EventMask::BUTTON_PRESS
+                    | EventMask::BUTTON_RELEASE
+                    | EventMask::EXPOSURE,
+            ),
         )
         .unwrap()
         .check()
@@ -181,32 +185,26 @@ fn native_x11_capture_and_input() {
     let mut click = request("click");
     click.x = Some(20);
     click.y = Some(20);
-    portable_input::perform(&click, || Ok(())).unwrap();
     let mut key = request("key");
     key.keys = Some("ctrl+a".into());
-    portable_input::perform(&key, || Ok(())).unwrap();
     let mut scroll = request("scroll");
     scroll.delta_y = Some(-120);
-    portable_input::perform(&scroll, || Ok(())).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(3);
-    let (mut clicked, mut keyed, mut scrolled) = (false, false, false);
-    while Instant::now() < deadline && !(clicked && keyed && scrolled) {
-        if let Some(event) = c.poll_for_event().unwrap() {
-            match event {
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    clicked |= e.detail == 1;
-                    scrolled |= e.detail == 5;
-                }
-                x11rb::protocol::Event::KeyPress(_) => keyed = true,
-                _ => {}
-            }
-        } else {
-            std::thread::sleep(Duration::from_millis(10));
-        }
+    let mut typing = request("type");
+    typing.text = Some("native fixture".into());
+    assert!(!portable_input::ready());
+    let initial = c.query_pointer(root).unwrap().reply().unwrap();
+    for request in [click, key, scroll, typing] {
+        let error =
+            portable_input::perform(&request, || panic!("X11 dispatch reached the effect guard"))
+                .unwrap_err();
+        assert_x11_refusal(&error);
     }
-    assert!(
-        clicked && keyed && scrolled,
-        "native input outcomes missing: click={clicked} key={keyed} wheel={scrolled}"
+    races::assert_no_effects(&c, "direct dispatch");
+    let final_pointer = c.query_pointer(root).unwrap().reply().unwrap();
+    assert_eq!(
+        (initial.root_x, initial.root_y),
+        (final_pointer.root_x, final_pointer.root_y),
+        "refused input moved the pointer",
     );
     assert_eq!(portable_pixels::focused().unwrap(), a);
 }
@@ -221,7 +219,7 @@ impl Drop for GtkFixture {
 }
 #[test]
 #[ignore = "required backend run needs private D-Bus, GTK3/PyGObject, AT-SPI and Xvfb"]
-fn native_x11_backend_capture_and_unicode() {
+fn native_x11_backend_capture_and_input_refusal() {
     use crate::backend::{CaptureRequest, DescribeRequest, DesktopBackend};
     assert!(
         std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some(),
@@ -316,7 +314,9 @@ fn native_x11_backend_capture_and_unicode() {
     c.flush().unwrap();
     let backend = crate::portable::PortableBackend::new();
     let capabilities = backend.connect().expect("AX/AT-SPI provider connection");
-    assert!(capabilities.capture && capabilities.input);
+    assert!(capabilities.capture && capabilities.tree && capabilities.attribution);
+    assert!(!capabilities.input);
+    assert_eq!(capabilities.background_actions, Some(true));
     let deadline = Instant::now() + Duration::from_secs(8);
     let target = loop {
         if let Ok(windows) = backend.windows() {
@@ -366,47 +366,7 @@ fn native_x11_backend_capture_and_unicode() {
     };
     let mut click = action("click");
     click.handle = Some(notes.handle.clone());
-    backend.act(click).expect("fresh native ref click");
-    let expected = "Aevra café 漢字 ".repeat(20);
-    let mut typing = action("type");
-    typing.text = Some(expected.clone());
-    let started = Instant::now();
-    backend.act(typing).expect("native Unicode text transport");
-    eprintln!("280-character native typing: {:?}", started.elapsed());
-    assert!(
-        started.elapsed() < Duration::from_millis(7500),
-        "typing must fit the production input budget"
-    );
-    let deadline = Instant::now() + Duration::from_secs(4);
-    loop {
-        if read().is_some_and(|v| v["text"] == expected) {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "exact Unicode input not observed: {:?}",
-            read()
-        );
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    let mut select = action("key");
-    select.keys = Some("ctrl+a".into());
-    backend.act(select).unwrap();
-    let mut replace = action("type");
-    replace.text = Some("Replaced".into());
-    backend.act(replace).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(4);
-    loop {
-        if read().is_some_and(|v| v["text"] == "Replaced") {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "Ctrl+A did not select actual entry text: {:?}",
-            read()
-        );
-        std::thread::sleep(Duration::from_millis(25));
-    }
+    assert_x11_refusal(&backend.act(click).unwrap_err());
     let capture = backend
         .capture(CaptureRequest {
             expected_target: None,
@@ -426,10 +386,21 @@ fn native_x11_backend_capture_and_unicode() {
         .expect("protected entry");
     let mut click = action("click");
     click.handle = Some(protected.handle.clone());
-    assert!(
-        backend.act(click).is_err(),
-        "protected native ref must be refused"
+    assert_x11_refusal(&backend.act(click).unwrap_err());
+    races::verify(&backend, &target, &display, xid);
+    std::thread::sleep(Duration::from_millis(40));
+    let state = read().unwrap();
+    assert_eq!(state["text"], "", "refused input modified the editor");
+    assert_eq!(
+        state["password"], "",
+        "refused input modified a protected field"
     );
-    assert_eq!(read().unwrap()["password"], "");
-    races::verify(&backend, &target, &display, xid, &fixture.1);
+    assert_eq!(state["clicks"], 0, "refused input triggered a click");
+}
+
+fn assert_x11_refusal(error: &str) {
+    assert!(
+        error.starts_with("DESKTOP_INPUT_REFUSED: X11 foreground input is unavailable"),
+        "expected explicit X11 refusal, received {error}"
+    );
 }
