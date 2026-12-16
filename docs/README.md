@@ -11,6 +11,8 @@ Welcome. Everything here is written in **2-minute files** — pick a path and go
 
 ## Architecture and implementation status
 
+- [Local Code Mode](specs/03-mcp-protocol.md#local-code-mode-experimental) is experimental in the `1.4.0` source. For isolation and release checks, see the [security model](specs/02-security-model.md#local-code-mode-read-boundary) and [runner packaging](specs/10-package-and-test-runners.md#local-code-mode-runner-packaging).
+
 - [Custom startup ports](specs/12-custom-startup-ports.md) are implemented in `1.3.1`; see [first start](user-manual/02-first-start.md) and [service operation](user-manual/12-service.md) for commands.
 
 - [Full desktop platform parity](designs/2026-10-15-desktop-full-parity-design.md) is partially implemented in the current source.
@@ -24,7 +26,7 @@ Welcome. Everything here is written in **2-minute files** — pick a path and go
 **I just want my AI client working:**
 `user-manual/01-install` → `02-start` → `03-create-connector` → `04-connect-claude` (or `05`/`06`) → `07-register-workspace`
 
-**Verified against:** Aevra `1.3.3` — bump this stamp on every release.
+**Verified against:** Aevra `1.4.0` — bump this stamp on every release.
 
 ## Rules of this documentation
 
@@ -32,4 +34,4 @@ Welcome. Everything here is written in **2-minute files** — pick a path and go
 - Specs describe _what and why_; the manual describes _how_.
 - Every spec ends with **Boundaries** (what it does not cover) and **Related** links.
 - Filenames are stable and numbered — cite them directly (`docs/specs/02-security-model.md`).
-- Facts are verified against Aevra `1.3.3`.
+- Individual specs record the source version last verified; the current development version is `1.4.0`.

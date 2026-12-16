@@ -1,10 +1,15 @@
 # Changelog
 
-## [1.3.3] - Unreleased
+## [1.4.0] - Unreleased
 
 ### Added
 
-- Add opt-in sandboxed JavaScript Code Mode for gateway readiness and current-session workspace lease preflight.
+- Add experimental, off-by-default local JavaScript Code Mode. It can combine gateway readiness and current-session workspace lease counts without access to files, commands, network, or upstream tools. npm release packages include verified runners for Linux x64, macOS arm64, and Windows x64; other platforms keep the ordinary tools.
+
+## [1.3.3] - 2026-11-29
+
+### Added
+
 - Add Firefox browser extension packaging and compatibility fixes.
 - Add connector-specific tool enable/disable overrides to the dashboard and MCP registry.
 

@@ -1,6 +1,6 @@
 # Aevra Software Specs
 
-For engineers and AI agents. Each file answers one question in ≤ 2 minutes. Verified against `1.3.3`.
+For engineers and AI agents. Each file answers one question in ≤ 2 minutes. Current source: `1.4.0`. Individual specs record the version they were last verified against.
 
 | #   | File                                                           | Answers the question                                      |
 | --- | -------------------------------------------------------------- | --------------------------------------------------------- |
@@ -17,6 +17,8 @@ For engineers and AI agents. Each file answers one question in ≤ 2 minutes. Ve
 | 11  | [token-efficiency-and-usage](11-token-efficiency-and-usage.md) | How are results compacted and token usage measured?       |
 
 Release feature contracts:
+
+- [Local Code Mode](03-mcp-protocol.md#local-code-mode-experimental): opt-in read-only composition, [live authorization](02-security-model.md#local-code-mode-read-boundary), and [validated packages](10-package-and-test-runners.md#local-code-mode-runner-packaging).
 
 - [Custom startup ports](12-custom-startup-ports.md): listener blocks, aliases, validation, discovery and service persistence.
 - [File transfer user manual](../user-manual/24-file-transfer.md): binary/streaming files_download and files_upload, limits, one-time link routes.

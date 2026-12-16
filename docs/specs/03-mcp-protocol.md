@@ -1,6 +1,6 @@
 # 03 — MCP Protocol
 
-**Audience:** engineers & AI agents · **Scope:** transport, session lifecycle, tools, errors · **Verified against:** `1.3.3`
+**Audience:** engineers & AI agents · **Scope:** transport, session lifecycle, tools, errors · **Verified against:** `1.4.0`
 
 ## Transport
 
@@ -10,7 +10,7 @@ Aevra does not keep a tool HTTP request open for the lifetime of a long-running 
 
 ## Session lifecycle
 
-1. `initialize` -> server creates a fresh session, returns header `mcp-session-id: ses_<uuid>` and `serverInfo {name:"Aevra", version:"1.3.3"}`.
+1. `initialize` -> server creates a fresh session, returns header `mcp-session-id: ses_<uuid>` and `serverInfo {name:"Aevra", version:"1.4.0"}`.
 2. Every subsequent `POST` carries that header; `DELETE` disconnects. The session's admission identity (actor + subject + durable OAuth connection when present) must match on every call.
 3. OAuth reconnects create a fresh MCP session. Remembered connection-scoped workspace grants are restored automatically; session-only workspace leases are restored only while their original expiry is still valid.
 4. A normal reconnect never auto-replays a mutating request whose response was lost. `operation_get` and `operation_list` let the same OAuth connection inspect durable operation outcomes before deciding what to do next. Managed process records likewise outlive one HTTP request.
@@ -68,7 +68,7 @@ The broker projects the current session's active lease counts and selection, nev
 
 A fresh process runs a fixed Boa WebAssembly guest under a Wasmtime store for every call. The guest sees only two protocol pipes, no inherited environment, arguments, filesystem mounts, or sockets. The parent bounds runtime, calls, frame size, result size and concurrent executions; the guest host also bounds execution fuel, stack and memory. Broker errors never disclose internal content. The package-local runtime is optional and never downloaded or searched via PATH at request time.
 
-For development, install the pinned Rust toolchain and the `wasm32-wasip1` target, then run `npm run build:code-mode` before testing. The build stages a native launcher and manifest for this OS/architecture. Release packages bundle validated runners for Linux x64, macOS arm64 and Windows x64; other unbundled platforms continue to use the ordinary tools. No binaries are committed. Unbundled installs leave the feature unavailable even if the switch is on. Restart the daemon after replacing the installed runner. See [runner protocol](../../tooling/code-mode/README.md).
+For development, install the pinned Rust toolchain and the `wasm32-wasip1` target, then run `npm run build:code-mode` before testing. The build stages a native launcher and manifest for this OS/architecture. Release packages bundle validated runners for Linux x64, macOS arm64 and Windows x64; other unbundled platforms continue to use the ordinary tools. No binaries are committed. Unbundled installs leave the feature unavailable even if the switch is on. Restart the daemon after replacing the installed runner. See [authorization](02-security-model.md#local-code-mode-read-boundary), [release packaging](10-package-and-test-runners.md#local-code-mode-runner-packaging), and the [runner protocol](../../tooling/code-mode/README.md).
 
 ### Result shaping
 

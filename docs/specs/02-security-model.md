@@ -1,6 +1,6 @@
 # 02 — Security Model
 
-**Audience:** engineers & AI agents · **Scope:** admission, sessions, authority · **Verified against:** `1.3.3`
+**Audience:** engineers & AI agents · **Scope:** admission, sessions, authority · **Verified against:** `1.4.0`
 
 Security is two questions: **who gets in** (admission) and **what may they do** (authority). They never mix.
 
@@ -47,6 +47,10 @@ A workspace lease carries a profile: **Minimal**, **Read Only**, **Safe Dev**, *
 `browser.control` and `desktop.control` are independent host grants for the exact AI connection. They are off by default, are in no built-in workspace profile, and are **not** implied by `network` or a workspace grant: driving a browser reaches the user's logged-in web sessions, and driving the desktop reaches host applications and OS windows. Host control does not require selecting a workspace.
 
 Tool visibility ≠ authorization: workspace operations re-check the active lease, while host browser and desktop operations re-check the connection grant and their own policy.
+
+### Local Code Mode read boundary
+
+[Local Code Mode](03-mcp-protocol.md#local-code-mode-experimental) is a separate, opt-in read surface, not a new workspace lease or an alternative to approvals. The installed runner cannot access the host or send general tool calls. The broker accepts only readiness and current-session aggregate lease reads; it does not restore a lease to make a read succeed. The parent rechecks the active session, opt-in, and observed lease view during execution and before delivery. For authenticated remote requests, credential expiry and local OAuth revocation also invalidate delivery. A changed authorization or snapshot fails closed. See `local-code-mode.ts`, `workspace-access-preview.ts` and `code-mode-delivery.ts`.
 
 ## Approvals — step-up for risk
 
