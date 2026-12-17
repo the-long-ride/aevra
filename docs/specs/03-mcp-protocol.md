@@ -53,9 +53,9 @@ Stable public tools advertise closed `inputSchema` definitions and an `outputSch
 
 ### Local Code Mode (experimental)
 
-The off-by-default **Settings > Execution** switch requires a verified application-shipped runner before the MCP catalog advertises `code_mode` and `code_mode_search`. A connector can disable either tool; connector overrides cannot enable a missing runner or override the global off setting. Direct tools are unchanged.
+The off-by-default **Settings > Execution** switch requires a verified application-shipped runner before the MCP catalog advertises `code_mode` and `code_mode_search`. Disabling `code_mode` for a connector hides both tools. Disabling only `code_mode_search` leaves execution available. Connector overrides cannot enable a missing runner or override the global off setting. Direct tools are unchanged.
 
-Search via `code_mode_search({query})` for the two read capabilities. Send a JavaScript async-function body as `code_mode({code})`; it can branch, transform or combine results, and return JSON without surfacing individual tool reads or any console stream. Example:
+Call `code_mode_search({})` to list both read methods or supply a `query` string (up to 120 UTF-16 code units) to filter them. Send a JavaScript async-function body as `code_mode({code})`. The response wraps the final JSON value in `{ result }`, without exposing intermediate reads or a console stream. Example:
 
 ```js
 const workspace = await tools.workspace_lease_summary({});
@@ -66,7 +66,7 @@ return { ready: status.ready, selection: workspace.selection };
 
 The broker projects the current session's active lease counts and selection, never names, paths, credentials, file contents, or any other session. Empty object arguments are required. The broker checks the live opt-in, session identity and observed aggregate snapshot during execution and before returning; a changed snapshot fails closed. No upstream dispatch, write, grant, command, OS, browser, or network operation is exposed.
 
-A fresh process runs a fixed Boa WebAssembly guest under a Wasmtime store for every call. The guest sees only two protocol pipes, no inherited environment, arguments, filesystem mounts, or sockets. The parent bounds runtime, calls, frame size, result size and concurrent executions; the guest host also bounds execution fuel, stack and memory. Broker errors never disclose internal content. The package-local runtime is optional and never downloaded or searched via PATH at request time.
+A fresh process runs a fixed Boa WebAssembly guest under a Wasmtime store for every call. The guest sees only two protocol pipes, no inherited environment, arguments, filesystem mounts, or sockets. The host limits each program to 16 KiB of UTF-8 source, eight method calls, an 8 KiB JSON result and a five-second deadline. At most two programs can run concurrently per gateway process, and only one per session. The host also bounds frame size, execution fuel, stack and memory. Broker errors never disclose internal content. The package-local runtime is optional and never downloaded or searched via PATH at request time.
 
 For development, install the pinned Rust toolchain and the `wasm32-wasip1` target, then run `npm run build:code-mode` before testing. The build stages a native launcher and manifest for this OS/architecture. Release packages bundle validated runners for Linux x64, macOS arm64 and Windows x64; other unbundled platforms continue to use the ordinary tools. No binaries are committed. Unbundled installs leave the feature unavailable even if the switch is on. Restart the daemon after replacing the installed runner. See [authorization](02-security-model.md#local-code-mode-read-boundary), [release packaging](10-package-and-test-runners.md#local-code-mode-runner-packaging), and the [runner protocol](../../tooling/code-mode/README.md).
 

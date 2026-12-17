@@ -159,13 +159,27 @@ Matching request IDs use a durable keyed digest. Incomplete plans become unknown
 after restart and are not replayed. Strict `isolated` mode is fail-closed
 until a separately provisioned runner has verified containment.
 
+### Local Code Mode (experimental)
+
+Code Mode is off by default. Enable it in **Settings > Execution** on a platform
+with a bundled runner. Use `code_mode_search({})` to list the two read methods.
+A `code_mode` program can combine gateway readiness (`tools.aevra_status({})`)
+and this session's workspace access summary (`tools.workspace_lease_summary({})`).
+It cannot read files, run commands, access the network or invoke upstream tools.
+See [MCP limits and example](docs/specs/03-mcp-protocol.md#local-code-mode-experimental).
+
 ### Desktop Automation
 
 Shared semantic control is available through Windows UIA, macOS Accessibility
 (AX), and Linux AT-SPI2. Prefer `desktop_describe(mode:"background")` plus
 `desktop_invoke`, `desktop_set_value`, `desktop_select`, or
 `desktop_toggle`; these provider actions do not synthesize host mouse/keyboard
-input. Explicit foreground click/type/key/scroll and pixel capture adapters cover Windows, macOS 13+, Ubuntu X11, GNOME Wayland and KDE KWin 6.6. macOS needs Accessibility plus Screen Recording, and native acceptance is pending. X11 needs XTest and a compositing window manager. Linux capture/input covers X11 and GNOME Wayland through an explicitly installed/enabled companion with approved helper path; see docs/user-manual/22-wayland-desktop.md. GNOME 50 native acceptance passes; GNOME 46 is a required CI target. KDE KWin 6.6 now has a native plugin; software-rendered native acceptance passes, while GPU capture acceptance remains pending. No XWayland or uinput fallback is used. Capability flags report actual probed readiness. `desktop_request_access` submits a
+input. X11 supports Composite window capture with a compositing window manager
+and authorized AT-SPI actions, but refuses foreground clicks, typing, key chords
+and scrolling. Windows, macOS 13+, GNOME Wayland and KDE KWin 6.6 have foreground
+input and capture adapters. macOS needs Accessibility plus Screen Recording, and
+native acceptance is pending. Supported Wayland sessions require an enabled
+compositor companion and a human-approved helper path; see docs/user-manual/22-wayland-desktop.md. GNOME 50 native acceptance passes; GNOME 46 is a required CI target. KDE KWin 6.6 now has a native plugin; software-rendered native acceptance passes, while GPU capture acceptance remains pending. No XWayland or uinput fallback is used. Capability flags report actual probed readiness. `desktop_request_access` submits a
 pending request for human review when an attributed application is refused.
 When `AEVRA_DESKTOP_HELPER_PATH` points to a missing file, Aevra safely falls back
 to bundled or Cargo helper binaries.
