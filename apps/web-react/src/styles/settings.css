@@ -62,6 +62,29 @@
   margin-top: 2px;
 }
 
+.execution-code-mode-switch {
+  min-height: 32px;
+  font-weight: 600;
+}
+
+.execution-code-mode-switch .switch-track {
+  width: 28px;
+  height: 16px;
+}
+
+.execution-code-mode-switch .switch-thumb {
+  width: 10px;
+  height: 10px;
+}
+
+.execution-code-mode-switch > input:checked + .switch-track .switch-thumb {
+  transform: translateX(10px);
+}
+
+.execution-code-mode .compact-settings-note {
+  margin-top: 0;
+}
+
 .execution-panel button.secondary {
   width: fit-content;
   align-self: flex-start;

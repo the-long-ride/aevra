@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Dropdown } from '../../components/Dropdown';
+import { Switch } from '../../components/Switch';
 import { useToast } from '../../components/Toast';
 import { patchJson } from './settings-service';
 
@@ -13,6 +14,7 @@ export function ExecutionSettings({
   const [backend, setBackend] = useState(String(execution.sandboxBackend ?? 'auto'));
   const [advanced, setAdvanced] = useState(false);
   const { toast, error, success } = useToast();
+  const codeModeHelpId = useId();
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -73,18 +75,19 @@ export function ExecutionSettings({
             />
           </label>
         </div>
-        <label className="field">
-          <span>Local Code Mode (experimental)</span>
-          <input
-            type="checkbox"
+        <div className="execution-code-mode">
+          <Switch
+            containerClassName="execution-code-mode-switch"
             name="codeModeEnabled"
+            label="Local Code Mode (experimental)"
+            aria-describedby={codeModeHelpId}
             defaultChecked={execution.codeModeEnabled === true}
           />
-          <small>
+          <p id={codeModeHelpId} className="compact-settings-note">
             Allow connected MCP clients to check gateway readiness and their current workspace
             leases.
-          </small>
-        </label>
+          </p>
+        </div>
         {backend === 'native' ? (
           <p className="execution-warning" role="status">
             Direct computer access — no container isolation. Commands still pass through Aevra

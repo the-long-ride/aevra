@@ -36,10 +36,15 @@ test('Local Code Mode can be enabled and disabled with a boolean setting', async
   const user = userEvent.setup();
   render(<ExecutionSettings execution={{}} onChanged={vi.fn().mockResolvedValue(undefined)} />);
 
-  const mode = screen.getByRole('checkbox', { name: /Local Code Mode/ });
+  const mode = screen.getByRole('switch', { name: 'Local Code Mode (experimental)' });
   expect(mode).not.toBeChecked();
+  expect(mode).toHaveAccessibleDescription(
+    'Allow connected MCP clients to check gateway readiness and their current workspace leases.',
+  );
   for (const codeModeEnabled of [true, false]) {
-    await user.click(mode);
+    mode.focus();
+    await user.keyboard(' ');
+    expect(mode).toHaveAttribute('aria-checked', String(codeModeEnabled));
     await user.click(screen.getByRole('button', { name: 'Save execution' }));
     await waitFor(() => {
       const patch = fetchMock.mock.calls
@@ -48,4 +53,14 @@ test('Local Code Mode can be enabled and disabled with a boolean setting', async
       expect(JSON.parse(String(patch?.[1]?.body)).codeModeEnabled).toBe(codeModeEnabled);
     });
   }
+});
+
+test('Local Code Mode switch reflects a saved opt-in', () => {
+  render(
+    <ExecutionSettings
+      execution={{ codeModeEnabled: true }}
+      onChanged={vi.fn().mockResolvedValue(undefined)}
+    />,
+  );
+  expect(screen.getByRole('switch', { name: 'Local Code Mode (experimental)' })).toBeChecked();
 });
