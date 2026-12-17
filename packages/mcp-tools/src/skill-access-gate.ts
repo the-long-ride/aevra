@@ -3,6 +3,7 @@ import type {
   ApprovalService,
   FrozenOperationTicket,
 } from '../../../apps/core/src/approvals/approval-service.js';
+import type { LocalCodeMode } from './local-code-mode.js';
 import type { ConnectorProfile } from './tool-groups.js';
 import { renderInstructionPrompt } from './instruction-prompt.js';
 import { AevraToolError } from './errors.js';
@@ -13,6 +14,7 @@ const SKILL_FAMILY = 'skills:read';
 const SKILL_SCOPE = 'local-skills';
 
 export interface SkillReadableMcpService {
+  readonly localCodeMode?: LocalCodeMode;
   call(sessionId: string, name: string, args?: any, profile?: ConnectorProfile): Promise<any>;
   resourcesList?(sessionId: string): { resources: any[] } | Promise<{ resources: any[] }>;
   resourceRead?(sessionId: string, uri: string): Promise<any>;
@@ -76,6 +78,10 @@ export class SessionSkillAccessGate {
 
   async upstreamToolDefinitions() {
     return (await this.inner.upstreamToolDefinitions?.()) ?? [];
+  }
+
+  get localCodeMode(): LocalCodeMode | undefined {
+    return this.inner.localCodeMode;
   }
 
   disabledToolNames(): ReadonlySet<string> {
