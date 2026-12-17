@@ -16,6 +16,7 @@ import { commandTool, shellTool } from './command-tools.js';
 import { CONTROL_TOOL_NAMES, handleControlTool } from './control-tools.js';
 import { DESKTOP_TOOL_NAMES, handleDesktopTool } from './desktop-tools.js';
 import { AevraToolError } from './errors.js';
+import { createLocalCodeMode, type LocalCodeMode } from './local-code-mode.js';
 import { FAST_LANE_TOOL_NAMES, isFastLaneTool } from './fast-lane-schemas.js';
 import { handleFastLaneTool } from './fast-lane-tools.js';
 import { FILE_TOOL_NAMES, handleFileTool } from './file-tools.js';
@@ -127,6 +128,7 @@ export type {
 
 export class McpToolService {
   readonly hooks?: HookService;
+  readonly localCodeMode: LocalCodeMode;
 
   constructor(
     private readonly sessions: SessionManager,
@@ -136,6 +138,7 @@ export class McpToolService {
     private readonly approvals?: ApprovalService,
     private readonly deps: McpToolDependencies = {},
   ) {
+    this.localCodeMode = createLocalCodeMode(sessions, deps.settings);
     if (deps.settings) this.hooks = new HookService(deps.settings, worker);
   }
 

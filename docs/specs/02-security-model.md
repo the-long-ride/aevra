@@ -1,6 +1,6 @@
 # 02 — Security Model
 
-**Audience:** engineers & AI agents · **Scope:** admission, sessions, authority · **Verified against:** `1.3.3`
+**Audience:** engineers & AI agents · **Scope:** admission, sessions, authority · **Verified against:** `1.4.0`
 
 Security is two questions: **who gets in** (admission) and **what may they do** (authority). They never mix.
 
@@ -47,6 +47,10 @@ A workspace lease carries a profile: **Minimal**, **Read Only**, **Safe Dev**, *
 `browser.control` and `desktop.control` are independent host grants for the exact AI connection. They are off by default, are in no built-in workspace profile, and are **not** implied by `network` or a workspace grant: driving a browser reaches the user's logged-in web sessions, and driving the desktop reaches host applications and OS windows. Host control does not require selecting a workspace.
 
 Tool visibility ≠ authorization: workspace operations re-check the active lease, while host browser and desktop operations re-check the connection grant and their own policy.
+
+### Local Code Mode read boundary
+
+[Local Code Mode](03-mcp-protocol.md#local-code-mode-experimental) is a separate, opt-in read surface, not a new workspace lease or an alternative to approvals. The installed runner cannot access the host or send general tool calls. The broker accepts only readiness and current-session aggregate lease reads; it does not restore a lease to make a read succeed. The parent rechecks the active session, opt-in, and observed lease view during execution and before delivery. For authenticated remote requests, credential expiry and local OAuth revocation also invalidate delivery. A changed authorization or snapshot fails closed. See `local-code-mode.ts`, `workspace-access-preview.ts` and `code-mode-delivery.ts`.
 
 ## Approvals — step-up for risk
 
@@ -166,7 +170,7 @@ All administrative removals, deletions, and revocations in the Web UI are fail-s
 - Sandbox unavailable ⇒ command fails; **no silent host fallback** (host execution is a separate, separately-approved request).
 - Secrets: raw values never in SQLite; OS credential backend with AES-256-GCM vault fallback; DLP masks secrets in MCP output, logs, audit.
 
-Foreground desktop authorization binds `expectedTarget` to the approved window/process instance, executable identity and optional verified host. Both the worker and standalone host pass that identity to the canonical native backend; missing or changed authorization is refused before new effects. Guards revalidate during portable text/chord dispatch and Windows input batches, while key/button cleanup remains permitted after revocation. A partially applied action returns an uncertain outcome and requires fresh observation. Portable input uses targeted process and accessible-field-path refresh with a 7.5-second native budget inside the worker's 10-second helper deadline. Linux capture/input acceptance covers X11 and a private GNOME 50 Wayland session. The GNOME companion requires explicit enablement and approval of the same-user helper executable path; pause/lock clears grants and closes peers. Only explicit backend connect can recover authority. Native Wayland window IDs and credential-derived PIDs bind uniquely to AT-SPI windows by dimensions, with origin translation after binding. Capture reads the isolated window actor; pointer input checks compositor focus and reactive hit target. KDE KWin 6.6 now has a native plugin; software-rendered native acceptance passes, while GPU capture acceptance remains pending, and macOS native execution acceptance remains outstanding.
+Foreground desktop authorization binds `expectedTarget` to the approved window/process instance, executable identity and optional verified host. Both the worker and standalone host pass that identity to the canonical native backend; missing or changed authorization is refused before new effects. Guards revalidate during portable text/chord dispatch and Windows input batches, while key/button cleanup remains permitted after revocation. A partially applied action returns an uncertain outcome and requires fresh observation. Portable input uses targeted process and accessible-field-path refresh with a 7.5-second native budget inside the worker's 10-second helper deadline. X11 advertises capture and authorized semantic actions, but refuses foreground clicks, wheel, key chords and typing before dispatch: the global input transport cannot guarantee delivery to the approved target. There is no global fallback. Private GNOME 50 Wayland acceptance checks scoped capture and input. The GNOME companion requires explicit enablement and approval of the same-user helper executable path; pause/lock clears grants and closes peers. Only explicit backend connect can recover authority. Native Wayland window IDs and credential-derived PIDs bind uniquely to AT-SPI windows by dimensions, with origin translation after binding. Capture reads the isolated window actor; pointer input checks compositor focus and reactive hit target. KDE KWin 6.6 now has a native plugin; software-rendered native acceptance passes, while GPU capture acceptance remains pending, and macOS native execution acceptance remains outstanding.
 
 ### Authorized desktop reads and native connection generations
 

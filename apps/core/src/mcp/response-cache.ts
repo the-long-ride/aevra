@@ -78,6 +78,7 @@ export async function resolveMetadataCacheKey(input: {
     actor: input.actor,
     profile: input.profile ?? {},
     disabled: [...serviceDisabledTools(input.service)].sort(),
+    codeMode: input.method === 'tools/list' && input.service?.localCodeMode?.enabled() === true,
     upstream: upstreamFp,
   });
 }

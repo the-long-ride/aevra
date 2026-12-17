@@ -126,3 +126,15 @@ test('PUT with a malformed body is 400 and other methods are 405', async () => {
   assert.equal((await call('PUT', { disabled: [1] })).status, 400);
   assert.equal((await call('DELETE')).status, 405);
 });
+
+test('admin can switch off both gated Code Mode tools without changing core tools', async () => {
+  const { call, stored } = fixture();
+  const switchResult = await call('PUT', { disabled: ['code_mode_search', 'code_mode'] });
+  assert.equal(switchResult.status, 200);
+  assert.deepEqual(stored(), { names: ['code_mode', 'code_mode_search'] });
+  const mode = switchResult.json.tools.find((tool: { name: string }) => tool.name === 'code_mode');
+  assert.equal(mode.group, 'code_mode');
+  assert.equal(mode.locked, false);
+  assert.equal(mode.available, false);
+  assert.equal(mode.enabled, false);
+});

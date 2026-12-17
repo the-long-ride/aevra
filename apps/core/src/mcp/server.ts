@@ -308,6 +308,7 @@ export class McpIngressServer {
         usage: this.options.usage,
         connectorProfile: this.options.connectorProfile,
         responseCache: this.responseCache,
+        codeModeIdentity: { identity, oauth: this.options.oauth },
       },
       req,
       res,

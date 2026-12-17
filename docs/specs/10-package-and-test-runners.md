@@ -1,6 +1,6 @@
 # Package and Test Runner Boundaries
 
-**Audience:** maintainers and AI agents · **Scope:** npm runtime files, Node test-runner temp storage, and release CI · **Verified against:** `1.3.3`
+**Audience:** maintainers and AI agents · **Scope:** npm runtime files, Node test-runner temp storage, and release CI · **Verified against:** `1.4.0`
 
 ## Published npm runtime
 
@@ -14,6 +14,22 @@ current tree, installs the tarball into an isolated temporary prefix, checks
 relative JavaScript imports throughout the installed `dist` tree, and runs the
 installed CLI's `--version` command. `test:gate` and `test:portability` run this
 check after the production build.
+
+## Local Code Mode runner packaging
+
+`npm run build:code-mode` builds the fixed Boa guest for `wasm32-wasip1` using the
+locked dependencies. CI uses Rust 1.97.1 with the exact Wasmtime and WASI 50.0.4 pair. The build-only precompiler produces
+an AOT artifact for the same native target and Wasmtime configuration. The
+runtime-only launcher embeds it; no caller-supplied guest artifact or compiler
+is shipped. The npm allowlist includes the platform launcher and its manifest
+under `code-mode-bin/`.
+
+The portability jobs build the native runner and set
+`AEVRA_REQUIRE_CODE_MODE_TESTS=1`, so a missing runner fails the installed
+package smoke instead of skipping it. The release stages only the Linux x64,
+macOS arm64 and Windows x64 runner artifacts from the exact successful push
+quality-gate run described below. Unsupported installations retain the normal
+MCP tools without Code Mode. See [protocol and limits](03-mcp-protocol.md#local-code-mode-experimental).
 
 ## Node test-runner temporary files
 

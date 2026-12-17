@@ -1,6 +1,18 @@
 # Changelog
 
-## [1.3.3] - Unreleased
+## [1.4.0] - Unreleased
+
+### Added
+
+- Add experimental [local JavaScript Code Mode](docs/specs/03-mcp-protocol.md#local-code-mode-experimental), off by default. Use `code_mode_search` to discover the two read methods and `code_mode` to combine gateway readiness and current-session workspace lease counts without access to files, commands, network, or upstream tools. npm release packages include verified runners for Linux x64, macOS arm64, and Windows x64; other platforms keep the ordinary tools.
+
+### Security
+
+- Update the Code Mode runner and its build-only precompiler together to the patched Wasmtime/WASI 50.0.4 pair.
+- Update affected native helper and JavaScript development dependencies.
+- Refuse X11 foreground clicks, scrolling, key chords, and typing because the transport cannot guarantee delivery to the approved window. X11 capture and authorized accessibility actions remain available.
+
+## [1.3.3] - 2026-11-29
 
 ### Added
 

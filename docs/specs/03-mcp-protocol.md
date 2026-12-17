@@ -1,6 +1,6 @@
 # 03 — MCP Protocol
 
-**Audience:** engineers & AI agents · **Scope:** transport, session lifecycle, tools, errors · **Verified against:** `1.3.3`
+**Audience:** engineers & AI agents · **Scope:** transport, session lifecycle, tools, errors · **Verified against:** `1.4.0`
 
 ## Transport
 
@@ -10,7 +10,7 @@ Aevra does not keep a tool HTTP request open for the lifetime of a long-running 
 
 ## Session lifecycle
 
-1. `initialize` -> server creates a fresh session, returns header `mcp-session-id: ses_<uuid>` and `serverInfo {name:"Aevra", version:"1.3.3"}`.
+1. `initialize` -> server creates a fresh session, returns header `mcp-session-id: ses_<uuid>` and `serverInfo {name:"Aevra", version:"1.4.0"}`.
 2. Every subsequent `POST` carries that header; `DELETE` disconnects. The session's admission identity (actor + subject + durable OAuth connection when present) must match on every call.
 3. OAuth reconnects create a fresh MCP session. Remembered connection-scoped workspace grants are restored automatically; session-only workspace leases are restored only while their original expiry is still valid.
 4. A normal reconnect never auto-replays a mutating request whose response was lost. `operation_get` and `operation_list` let the same OAuth connection inspect durable operation outcomes before deciding what to do next. Managed process records likewise outlive one HTTP request.
@@ -50,6 +50,25 @@ Stable public tools advertise closed `inputSchema` definitions and an `outputSch
 - `tools/list` returns compact advertised definitions (stripping deprecated compatibility properties from host tools, default-false hints, bare `{type:'object'}` output schemas, and shortening repeated workspace descriptions). The full default tool catalog serializes to ≤ 54,000 characters.
 - Tools are organized into groups: `core` (always enabled), `files`, `commands`, `git`, `changes`, `skills`, `browser`, `desktop`, `control`, and `upstream`.
 - Connector profiles configure enabled groups and `resultFormat` (`both` [default], `text`, or `structured`) per client. Invoking a tool in a disabled group fails with `TOOL_GROUP_DISABLED`.
+
+### Local Code Mode (experimental)
+
+The off-by-default **Settings > Execution** switch requires a verified application-shipped runner before the MCP catalog advertises `code_mode` and `code_mode_search`. Disabling `code_mode` for a connector hides both tools. Disabling only `code_mode_search` leaves execution available. Connector overrides cannot enable a missing runner or override the global off setting. Direct tools are unchanged.
+
+Call `code_mode_search({})` to list both read methods or supply a `query` string (up to 120 UTF-16 code units) to filter them. Send a JavaScript async-function body as `code_mode({code})`. The response wraps the final JSON value in `{ result }`, without exposing intermediate reads or a console stream. Example:
+
+```js
+const workspace = await tools.workspace_lease_summary({});
+if (workspace.fileReadGrantCount === 0) return { ready: false };
+const status = await tools.aevra_status({});
+return { ready: status.ready, selection: workspace.selection };
+```
+
+The broker projects the current session's active lease counts and selection, never names, paths, credentials, file contents, or any other session. Empty object arguments are required. The broker checks the live opt-in, session identity and observed aggregate snapshot during execution and before returning; a changed snapshot fails closed. No upstream dispatch, write, grant, command, OS, browser, or network operation is exposed.
+
+A fresh process runs a fixed Boa WebAssembly guest under a Wasmtime store for every call. The guest sees only two protocol pipes, no inherited environment, arguments, filesystem mounts, or sockets. The host limits each program to 16 KiB of UTF-8 source, eight method calls, an 8 KiB JSON result and a five-second deadline. At most two programs can run concurrently per gateway process, and only one per session. The host also bounds frame size, execution fuel, stack and memory. Broker errors never disclose internal content. The package-local runtime is optional and never downloaded or searched via PATH at request time.
+
+For development, install the pinned Rust toolchain and the `wasm32-wasip1` target, then run `npm run build:code-mode` before testing. The build stages a native launcher and manifest for this OS/architecture. Release packages bundle validated runners for Linux x64, macOS arm64 and Windows x64; other unbundled platforms continue to use the ordinary tools. No binaries are committed. Unbundled installs leave the feature unavailable even if the switch is on. Restart the daemon after replacing the installed runner. See [authorization](02-security-model.md#local-code-mode-read-boundary), [release packaging](10-package-and-test-runners.md#local-code-mode-runner-packaging), and the [runner protocol](../../tooling/code-mode/README.md).
 
 ### Result shaping
 
@@ -120,7 +139,7 @@ pending captures retain stage and close-cause diagnostics without page content.
 `desktop_connect` starts the packaged native helper for the current platform.
 Windows uses UI Automation (UIA); macOS uses Accessibility/AX; Linux uses AT-SPI2.
 Capability flags are literal: current source retains shared semantic tree/action support,
-first shipped in v1.1.1, on all three platforms. Explicit foreground/capture adapters cover Windows, macOS 13+, Ubuntu X11, GNOME Wayland and KDE KWin 6.6. Wayland requires an explicitly enabled compositor companion and human-approved helper executable path. Private GNOME/KDE native fixtures pass in both consumers; native macOS, physical-GPU capture and production approval/lock acceptance remain pending. Other Wayland compositors remain unsupported. Capture and input booleans describe probed readiness, not just the compiled OS; see [setup and verification limits](../user-manual/22-wayland-desktop.md).
+first shipped in v1.1.1, on all three platforms. Native capture adapters cover Windows, macOS 13+, X11, GNOME Wayland and KDE KWin 6.6. On X11, the helper reports foreground input unavailable and refuses pointer and keyboard actions; window capture and approved semantic actions remain separate. Wayland requires an explicitly enabled compositor companion and human-approved helper executable path. Private GNOME/KDE native fixtures pass in both consumers; native macOS, physical-GPU capture and production approval/lock acceptance remain pending. Other Wayland compositors remain unsupported. Capture and input booleans describe probed readiness, not just the compiled OS; see [setup and verification limits](../user-manual/22-wayland-desktop.md).
 Permission/provider failures are errors, not empty successful trees.
 
 Shared semantic automation uses `desktop_describe(mode:'background')`,

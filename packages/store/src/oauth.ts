@@ -183,8 +183,8 @@ export class OAuthRepository {
     return this.tokens.issueRefreshToken(grant, ttlMs, familyId);
   }
 
-  findAccessToken(token: string) {
-    return this.tokens.findAccessToken(token);
+  findAccessToken(token: string, pruneExpired = true) {
+    return this.tokens.findAccessToken(token, pruneExpired);
   }
 
   findRefreshToken(token: string) {

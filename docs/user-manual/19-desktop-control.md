@@ -1,12 +1,12 @@
 # Desktop control
 
-Aevra has two desktop-control paths in v1.3.1:
+Aevra has two desktop-control paths:
 
 - **Shared semantic control** uses native accessibility providers and does not
   synthesize host mouse/keyboard input. It is available on Windows (UIA), macOS
   (Accessibility/AX), and Linux (AT-SPI2).
 - **Legacy foreground control** injects pointer/keyboard input and captures pixels.
-  Native adapters exist on Windows, macOS 13+, Ubuntu X11, GNOME Wayland and KDE KWin 6.6. They are never an automatic fallback from semantic control. macOS native acceptance is still pending. GNOME Wayland uses an explicitly enabled compositor companion; see [Wayland setup](22-wayland-desktop.md).
+  Foreground input is available on Windows, macOS 13+, GNOME Wayland and KDE KWin 6.6, subject to permissions. On X11, capture remains available but foreground input is refused. Native foreground control is never an automatic fallback from semantic control. macOS native acceptance is still pending. GNOME Wayland uses an explicitly enabled compositor companion; see [Wayland setup](22-wayland-desktop.md).
 
 Desktop effects are external side effects: a button press cannot be rolled back by
 Aevra's file change-set machinery.
@@ -17,7 +17,7 @@ Aevra's file change-set machinery.
 | -------------------- | --------------------- | ----------------------------------- | --------------------------------------------------- | ---------------------------------------------- |
 | Windows 10/11        | UIA                   | native process identity             | yes                                                 | integrity/desktop checks                       |
 | macOS 13+            | AX                    | native process identity             | ScreenCaptureKit adapter; native acceptance pending | Accessibility grant; native acceptance pending |
-| Linux X11            | AT-SPI2               | native process identity             | Composite backing pixmap                            | XTest, verified foreground target              |
+| Linux X11            | AT-SPI2               | native process identity             | Composite backing pixmap                            | Unavailable                                    |
 | GNOME Wayland        | AT-SPI2               | compositor PID and stable window ID | isolated window actor through companion             | approved helper, verified focus and hit target |
 | KDE KWin 6.6 Wayland | AT-SPI2               | compositor window/PID               | companion; software renderer verified               | explicit grant and guarded virtual devices     |
 | Other Wayland        | AT-SPI2               | provider process identity           | pending                                             | pending                                        |
@@ -31,7 +31,7 @@ v1.3.1 refuses that mode with `CONTROL_ISOLATION_UNAVAILABLE` until a separately
 provisioned runner has verified input/focus/clipboard containment. There is no
 silent downgrade to the host desktop.
 
-The [full parity design](../designs/2026-10-15-desktop-full-parity-design.md) is approved and partially implemented. Real isolated-X11 capture/input tests are included. A dedicated macOS fixture is included but needs a Mac with Screen Recording and Accessibility grants. Linux capture/input covers X11 and GNOME Wayland with its [companion setup](22-wayland-desktop.md). Native GNOME 50 acceptance passes; Ubuntu GNOME 46 has a required CI fixture. KWin 6.6 has a native companion with software-rendered acceptance. Native macOS acceptance remains outstanding.
+See the [desktop authorization model](../specs/02-security-model.md) for security and platform boundaries. Private X11 tests cover isolated capture and refusal of foreground input. A dedicated macOS fixture is included but needs a Mac with Screen Recording and Accessibility grants. For Linux foreground input, use a supported Wayland compositor with its [companion setup](22-wayland-desktop.md). Native GNOME 50 acceptance passes; Ubuntu GNOME 46 has a required CI fixture. KWin 6.6 has a native companion with software-rendered acceptance. Native macOS acceptance remains outstanding.
 
 ## Before you start
 
@@ -40,7 +40,7 @@ The [full parity design](../designs/2026-10-15-desktop-full-parity-design.md) is
 - macOS 13+: grant Accessibility to the process running Aevra for control, and Screen Recording for capture, in System Settings > Privacy & Security. Permission changes require reconnecting; probes do not open consent dialogs.
 - Linux: run inside the user's graphical session with an accessible AT-SPI bus;
   applications that disable their accessibility bridge cannot be driven
-  semantically. For pixel capture/input select an X11 session, enable a compositing window manager and XTest, and install runtime libxkbcommon. For GNOME Wayland, install and enable the companion, enable access, approve the actual helper executable path in its panel menu, and reconnect. KDE KWin 6.6 uses its native companion and private helper-path grant; other Wayland compositors remain unsupported; there is no XWayland or privileged `/dev/uinput` fallback.
+  semantically. For X11 pixel capture, enable a compositing window manager. X11 foreground clicks, scrolling, key chords, and typing are unavailable. Use already authorized semantic accessibility actions, or switch to a supported Wayland session for foreground input. For GNOME Wayland, install and enable the companion, enable access, approve the actual helper executable path in its panel menu, and reconnect. KDE KWin 6.6 uses its native companion and private helper-path grant; other Wayland compositors remain unsupported; there is no XWayland or privileged `/dev/uinput` fallback.
 - Official packages stage the platform helper under
   `dist/helper/<platform>-<arch>/`. For source development, run
   `npm run build:local` from the repository root (requires Rust/Cargo); this
@@ -61,20 +61,20 @@ The [full parity design](../designs/2026-10-15-desktop-full-parity-design.md) is
 
 Base desktop tools:
 
-| Tool                                                          | Purpose                                                                    |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `desktop_connect` / `desktop_status` / `desktop_disconnect`   | helper lifecycle and capabilities                                          |
-| `desktop_apps`                                                | configured/granted app labels only when using an allowlist                 |
-| `desktop_request_access`                                      | ask a human administrator to review access for a freshly observed window   |
-| `desktop_windows`                                             | visible top-level windows with attribution                                 |
-| `desktop_describe`                                            | accessibility tree; background mode also creates a semantic snapshot/lease |
-| `desktop_capture`                                             | Windows pixel capture; unsupported on portable semantic backends           |
-| `desktop_click` `desktop_type` `desktop_key` `desktop_scroll` | explicit Windows foreground input                                          |
-| `desktop_invoke`                                              | native invoke/press action                                                 |
-| `desktop_set_value`                                           | native semantic value replacement                                          |
-| `desktop_select`                                              | native selection action                                                    |
-| `desktop_toggle`                                              | native toggle action                                                       |
-| `desktop_release_window`                                      | release a background window lease                                          |
+| Tool                                                          | Purpose                                                                                                          |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `desktop_connect` / `desktop_status` / `desktop_disconnect`   | helper lifecycle and capabilities                                                                                |
+| `desktop_apps`                                                | configured/granted app labels only when using an allowlist                                                       |
+| `desktop_request_access`                                      | ask a human administrator to review access for a freshly observed window                                         |
+| `desktop_windows`                                             | visible top-level windows with attribution                                                                       |
+| `desktop_describe`                                            | accessibility tree; background mode also creates a semantic snapshot/lease                                       |
+| `desktop_capture`                                             | pixel capture when native capture is ready on Windows, macOS, X11, or supported Wayland; see the platform matrix |
+| `desktop_click` `desktop_type` `desktop_key` `desktop_scroll` | explicit foreground input on supported sessions                                                                  |
+| `desktop_invoke`                                              | native invoke/press action                                                                                       |
+| `desktop_set_value`                                           | native semantic value replacement                                                                                |
+| `desktop_select`                                              | native selection action                                                                                          |
+| `desktop_toggle`                                              | native toggle action                                                                                             |
+| `desktop_release_window`                                      | release a background window lease                                                                                |
 
 Efficient control tools:
 
@@ -208,10 +208,10 @@ rolled back.
 - Strict isolated runner execution is fail-closed but not provisioned in v1.3.1.
 - Native event/watch streams are not yet used by the public plan adapters; they
   report degraded watch health and perform bounded live refreshes between steps.
-- Shared semantic actions do not synthesize host input. Explicit capture/input tools have
-  separate native adapters and readiness checks on Windows, macOS 13+, Ubuntu X11,
-  GNOME Wayland and KDE KWin 6.6; see the platform table above. macOS native acceptance
-  and physical-GPU/production approval/lock acceptance remain outstanding.
+- Shared semantic actions do not synthesize host input. The native helper reports foreground
+  input unavailable on X11 and refuses direct requests before dispatch. X11 capture is unaffected.
+  See the platform table for scoped input on other sessions. macOS native acceptance and
+  physical-GPU/production approval/lock acceptance remain outstanding.
 - Frames, shadow DOM, and native custom controls may
   require a checkpoint or a different supported interface rather than guessing.
 - Native helper binaries are not code-signed in this release.
@@ -230,7 +230,7 @@ Window screenshots on Windows require a nonuniform `PrintWindow` result. If rend
 
 Foreground input carries the exact process/window instance, executable and verified host that passed authorization. The native backend rechecks that target before new effects. Portable typing refreshes the bound accessible field path rather than scanning the desktop per character; focus/field changes stop the operation. A 7.5-second native input budget leaves room within the worker's 10-second helper deadline. A partial action returns `DESKTOP_OUTCOME_UNKNOWN`; observe again before sending more input.
 
-The private X11 backend fixture also checks 280 Unicode characters within that budget, focus revocation before all four input operations, and revocation during typing with no new input delivered to the blocked window. The opt-in macOS fixture includes two editors and a non-key palette; actual macOS runtime acceptance still requires a granted local Mac session.
+The private X11 backend fixture checks that all four input operations are refused without effects even when the approved window has focus, and that a blocked window receives no input. It still verifies accessibility and isolated capture. The opt-in macOS fixture includes two editors and a non-key palette; actual macOS runtime acceptance still requires a granted local Mac session.
 
 Run `cargo test --manifest-path helper/Cargo.toml --locked` for helper contracts.
 On Linux, install Xvfb and x11-xkb-utils, then run:
@@ -239,7 +239,7 @@ On Linux, install Xvfb and x11-xkb-utils, then run:
 cargo test --manifest-path helper/Cargo.toml --locked native_x11_capture_and_input -- --ignored --nocapture
 ```
 
-This starts its own display and checks target pixels beneath an occluding sentinel plus actual click/key/wheel events. It never drives the user's open apps. A missing native prerequisite fails the explicit run.
+This starts its own display and checks target pixels beneath an occluding sentinel and verifies that direct click, wheel, key, and text requests cause no X11 input events. It never drives the user's open apps. A missing native prerequisite fails the explicit run.
 
 On macOS, compile `helper/tests/fixtures/PortableMacFixture.swift` with `swiftc -framework AppKit`, grant the test host Screen Recording and Accessibility, and set `AEVRA_MAC_FIXTURE` to the resulting executable. Run `cargo test --manifest-path helper/Cargo.toml --locked native_macos_capture_and_input -- --ignored --nocapture`. It verifies real fixture pixels, Unicode text, a Command chord, a click and scrolling. This run has not been performed on the Windows development host.
 
@@ -252,4 +252,4 @@ AEVRA_GTK_FIXTURE="$PWD/helper/tests/fixtures/portable_gtk_fixture.py" \
 dbus-run-session -- cargo test --manifest-path helper/Cargo.toml --locked native_x11_ -- --ignored --nocapture --test-threads=1
 ```
 
-That path exercises the actual portable backend, rather than only the capture/input adapters, and checks exact Unicode entry text, selection/replacement with Ctrl+A, live ref clicks, protected-field refusal and window-attributed capture.
+That path exercises the actual portable backend, rather than only the capture/input adapters, and checks accessible window discovery, window-attributed capture, and explicit foreground refusal without input effects.

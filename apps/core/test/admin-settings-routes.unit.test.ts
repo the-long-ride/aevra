@@ -94,6 +94,19 @@ test('command family and execution settings routes persist revisions and default
   assert.equal(clamped.value.value.searchMaxQueries, 8);
 });
 
+test('local Code Mode execution setting defaults off and accepts only booleans', async () => {
+  const fx = fixture();
+  const get = () => call(fx, '/api/execution-settings', 'GET');
+  const set = (codeModeEnabled: unknown) =>
+    call(fx, '/api/execution-settings', 'PATCH', { codeModeEnabled });
+  assert.equal((await get()).value.codeModeEnabled, false);
+  assert.equal((await set(true)).status, 200);
+  assert.equal((await set('false')).status, 400);
+  assert.equal((await get()).value.codeModeEnabled, true);
+  assert.equal((await set(false)).status, 200);
+  assert.equal((await get()).value.codeModeEnabled, false);
+});
+
 test('network rule routes reject wildcards and maintain matching permission rules', async () => {
   const fx = fixture();
   assert.deepEqual((await call(fx, '/api/policy/network-rules', 'GET')).value, []);

@@ -1,6 +1,6 @@
 {
   "name": "@the-long-ride/aevra",
-  "version": "1.3.3",
+  "version": "1.4.0",
   "type": "module",
   "workspaces": [
     "apps/web-react"
@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.build.json --noCheck && npm --prefix apps/web-react run build && node scripts/copy-manual.mjs",
     "build:extension": "node scripts/pack-extension.mjs",
     "build:extension:firefox": "node scripts/pack-extension.mjs --firefox-only",
+    "build:code-mode": "node scripts/build-code-mode.mjs",
     "build:helper": "cargo build --release --manifest-path helper/Cargo.toml",
     "build:local": "npm run build && npm run build:helper",
     "format": "prettier --write .",
@@ -146,6 +147,7 @@
     "dist/packages/security/src",
     "dist/packages/store/src",
     "dist/helper",
+    "code-mode-bin",
     "docs/user-manual",
     "installers",
     "README.md",
@@ -155,5 +157,11 @@
   "dependencies": {
     "jsonc-parser": "^3.3.1",
     "smol-toml": "^1.9.1"
+  },
+  "overrides": {
+    "test-exclude": {
+      "glob": "15.0.5",
+      "minimatch": "11.0.13"
+    }
   }
 }

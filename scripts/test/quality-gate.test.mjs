@@ -242,3 +242,24 @@ test('package runtime check can fetch registry metadata for the packed dependenc
   assert.doesNotMatch(verifier, /'--offline'/);
   assert.match(verifier, /'--prefer-offline'/);
 });
+
+test('Code Mode runner is required in portability before release collects validated artifacts', () => {
+  const portability = workflow.slice(
+    workflow.indexOf('  portability:'),
+    workflow.indexOf('  desktop-helper:'),
+  );
+  assert.match(portability, /rustup toolchain install 1\.97\.1[^\n]*wasm32-wasip1/);
+  assert.match(
+    portability,
+    /RUSTUP_TOOLCHAIN=1\.97\.1 npm run build:code-mode[\s\S]*npm run test:portability[\s\S]*AEVRA_REQUIRE_CODE_MODE_TESTS: '1'/,
+  );
+  assert.match(
+    portability,
+    /code-mode-runner-\$\{\{ runner\.os \}\}[\s\S]*if-no-files-found: error/,
+  );
+  const release = readFileSync('.github/workflows/release.yml', 'utf8');
+  assert.match(
+    release,
+    /gh run download "\$QUALITY_GATE_RUN_ID" --pattern 'code-mode-runner-\*'[\s\S]*stage-code-mode-runners[\s\S]*npm publish --provenance/,
+  );
+});

@@ -31,3 +31,6 @@ Python/
 
 .test-dist-security/
 .work-tracking/
+
+/code-mode-bin/
+/tooling/code-mode/*/target/

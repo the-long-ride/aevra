@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { VerifiedRemoteIdentity } from '../auth/cloudflare.js';
 import { handleJsonRpc } from '../../../../packages/mcp-tools/src/register.js';
 import type { ConnectorProfile } from '../../../../packages/mcp-tools/src/tool-groups.js';
+import { codeModeCredential, codeModeDelivery } from './code-mode-delivery.js';
 import { responseFailed, type UsageMeter } from '../usage/usage-meter.js';
 import type { McpActivityRecorder } from './activity-recorder.js';
 import type { McpDiagnostics } from './diagnostics.js';
@@ -20,6 +21,10 @@ export interface LegacyRpcDeps {
   usage?: UsageMeter | undefined;
   connectorProfile?: ((actor: string) => ConnectorProfile | undefined) | undefined;
   responseCache?: McpResponseCache | undefined;
+  codeModeIdentity?: {
+    identity: VerifiedRemoteIdentity;
+    oauth?: import('../auth/oauth.js').AevraOAuthService | undefined;
+  };
 }
 
 export function sameSessionIdentity(
@@ -74,6 +79,10 @@ export async function runLegacyRpc(
   const token = usage?.begin(actor, body?.method, body?.params?.name, input);
   let savedTokens = 0;
   const profile = deps.connectorProfile?.(actor);
+  const authorization = deps.codeModeIdentity;
+  const credential =
+    authorization && codeModeCredential(authorization.identity, req, authorization.oauth);
+  const fence = codeModeDelivery(body, res, credential);
   try {
     const cacheKey = deps.responseCache
       ? await resolveMetadataCacheKey({
@@ -111,12 +120,17 @@ export async function runLegacyRpc(
       return;
     }
 
-    const result = await handleJsonRpc(deps.service, sessionId, body, undefined, {
+    const rpcResult = await handleJsonRpc(deps.service, sessionId, body, undefined, {
       profile,
+      resolveProfile: deps.connectorProfile && (() => deps.connectorProfile?.(actor)),
+      signal: fence?.signal,
+      deliveryGuard: fence?.guard,
+      requireCredential: fence?.requireCredential,
       onSaved: (_chars, tokens) => {
         savedTokens += tokens;
       },
     });
+    const result = fence ? (fence.beforeSend(rpcResult) as typeof rpcResult) : rpcResult;
     deps.activity.finish(activity, result);
     if (
       cacheKey &&
@@ -146,10 +160,12 @@ export async function runLegacyRpc(
     }
     const text = JSON.stringify(result);
     if (usage && token) usage.finish(token, text, { savedTokens, failed: responseFailed(result) });
-    await sendJsonBody(res, 200, text, req);
+    await sendJsonBody(res, 200, text, fence ? undefined : req);
   } catch (error) {
     deps.activity.fail(activity, error);
     if (usage && token) usage.fail(token);
     throw error;
+  } finally {
+    fence?.dispose();
   }
 }

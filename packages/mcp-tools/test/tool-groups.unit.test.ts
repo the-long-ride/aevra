@@ -11,7 +11,18 @@ import {
 test('group list and result formats are pinned', () => {
   assert.deepEqual(
     [...TOOL_GROUPS],
-    ['files', 'commands', 'git', 'changes', 'skills', 'browser', 'desktop', 'control', 'upstream'],
+    [
+      'files',
+      'commands',
+      'git',
+      'changes',
+      'skills',
+      'browser',
+      'desktop',
+      'control',
+      'code_mode',
+      'upstream',
+    ],
   );
   assert.deepEqual([...RESULT_FORMATS], ['both', 'text', 'structured']);
 });

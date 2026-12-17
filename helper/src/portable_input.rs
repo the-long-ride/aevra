@@ -1,22 +1,38 @@
-//! One native input transport, recreated per operation after permission/focus checks.
+//! Platform-scoped foreground input; unbound X11 input is never dispatched.
 use crate::backend::ActRequest;
+#[cfg(target_os = "macos")]
 use crate::portable_action::prepare;
+#[cfg(target_os = "macos")]
 use crate::portable_contract::{KeySink, TextSink};
+#[cfg(target_os = "macos")]
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
+
+#[cfg(target_os = "linux")]
+#[path = "portable_input_linux_policy.rs"]
+mod linux_policy;
+#[cfg(target_os = "macos")]
 fn error(_: impl std::fmt::Display) -> String {
     "DESKTOP_OUTCOME_UNKNOWN: native input was refused or interrupted; observe before sending further input".into()
 }
+#[cfg(target_os = "macos")]
 fn open() -> Result<Enigo, String> {
     crate::portable_pixels::ensure_session()?;
     Enigo::new(&Settings{open_prompt_to_get_permissions:false,release_keys_when_dropped:true,..Settings::default()})
-        .map_err(|_|"DESKTOP_PERMISSION_REQUIRED: native input unavailable; grant Accessibility on macOS or check the X11/XTest session, then reconnect".into())
+        .map_err(|_|"DESKTOP_PERMISSION_REQUIRED: native input unavailable; grant Accessibility on macOS, then reconnect".into())
 }
 #[cfg(target_os = "linux")]
+pub fn require_available() -> Result<(), String> {
+    linux_policy::with_scoped_wayland(crate::wayland::active(), || Ok(()))
+}
+
+#[cfg(target_os = "macos")]
+pub fn require_available() -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
 pub fn pointer() -> Result<(i32, i32), String> {
-    if crate::wayland::active() {
-        return crate::wayland::pointer();
-    }
-    open()?.location().map_err(error)
+    linux_policy::with_scoped_wayland(crate::wayland::active(), crate::wayland::pointer)
 }
 #[cfg(target_os = "macos")]
 pub fn pointer() -> Result<(i32, i32), String> {
@@ -33,13 +49,17 @@ pub fn pointer() -> Result<(i32, i32), String> {
     // not flip with a physical display height (incorrect on Retina displays).
     crate::portable_contract::logical_pointer(p.x, p.y)
 }
+#[cfg(target_os = "linux")]
 pub fn ready() -> bool {
-    #[cfg(target_os = "linux")]
-    if crate::wayland::active() {
-        return crate::wayland::ready();
-    }
+    linux_policy::with_scoped_wayland(crate::wayland::active(), || Ok(crate::wayland::ready()))
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "macos")]
+pub fn ready() -> bool {
     open().is_ok()
 }
+#[cfg(target_os = "macos")]
 fn key(name: &str) -> Result<Key, String> {
     Ok(match name {
         "ctrl" => Key::Control,
@@ -96,7 +116,9 @@ fn key(name: &str) -> Result<Key, String> {
         }
     })
 }
+#[cfg(target_os = "macos")]
 struct Sink(Enigo);
+#[cfg(target_os = "macos")]
 impl KeySink for Sink {
     type Key = Key;
     fn key(&mut self, key: &Key, down: bool) -> Result<(), String> {
@@ -112,12 +134,14 @@ impl KeySink for Sink {
             .map_err(error)
     }
 }
+#[cfg(target_os = "macos")]
 impl TextSink for Sink {
     fn text(&mut self, text: &str) -> Result<(), String> {
         self.0.text(text).map_err(error)
     }
 }
 
+#[cfg(target_os = "macos")]
 impl crate::input_executor::InputSink for Sink {
     fn move_pointer(&mut self, x: i32, y: i32) -> Result<(), String> {
         self.0.move_mouse(x, y, Coordinate::Abs).map_err(error)
@@ -138,14 +162,21 @@ impl crate::input_executor::InputSink for Sink {
         self.0.scroll(steps, Axis::Vertical).map_err(error)
     }
 }
+#[cfg(target_os = "linux")]
+pub fn perform(
+    request: &ActRequest,
+    guard: impl FnMut() -> Result<(), String>,
+) -> Result<bool, String> {
+    linux_policy::with_scoped_wayland(crate::wayland::active(), || {
+        crate::wayland_input::perform(request, guard)
+    })
+}
+
+#[cfg(target_os = "macos")]
 pub fn perform(
     request: &ActRequest,
     mut guard: impl FnMut() -> Result<(), String>,
 ) -> Result<bool, String> {
-    #[cfg(target_os = "linux")]
-    if crate::wayland::active() {
-        return crate::wayland_input::perform(request, guard);
-    }
     let action = prepare(request, key)?;
     guard()?;
     let mut sink = Sink(open()?);

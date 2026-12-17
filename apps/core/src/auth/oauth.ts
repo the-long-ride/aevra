@@ -282,6 +282,21 @@ export class AevraOAuthService {
     };
   }
 
+  /** Read-only fence for an already authenticated, in-flight Code Mode request. */
+  isAccessTokenCurrent(token: string, identity: VerifiedRemoteIdentity): boolean {
+    const record = this.repo.findAccessToken(token, false);
+    return (
+      !!record &&
+      record.resource === this.resource &&
+      identity.audience === this.resource &&
+      identity.issuer === this.issuer &&
+      record.actor === identity.actor &&
+      record.subject === identity.subject &&
+      record.subject === identity.connectionId &&
+      this.repo.getConnection(record.subject)?.status === 'ACTIVE'
+    );
+  }
+
   verifyAccessToken(token: string, remoteIp?: string): VerifiedRemoteIdentity {
     const record = this.repo.findAccessToken(token);
     if (!record || record.resource !== this.resource) throw new Error('invalid OAuth access token');

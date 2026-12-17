@@ -97,6 +97,7 @@ impl PortableBackend {
     pub(super) fn act_foreground(&self, mut request: ActRequest) -> Result<bool, String> {
         let budget = crate::portable_contract::InputBudget::new();
         portable_pixels::ensure_session()?;
+        portable_input::require_available()?;
         let window = self.focused_window_element()?;
         let instance = self.process_instance(&window)?;
         let authorized = request.expected_target.as_ref();

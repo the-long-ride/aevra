@@ -35,6 +35,7 @@ export function connectorProfilesFixture() {
       'browser',
       'desktop',
       'control',
+      'code_mode',
       'upstream',
     ],
     groupTokens: {

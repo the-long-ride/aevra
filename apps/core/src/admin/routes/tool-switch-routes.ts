@@ -3,6 +3,11 @@ import type {
   ToolSwitchesResponse,
 } from '../../../../../packages/admin-contracts/src/tool-switches.js';
 import { advertisedToolDefinitions } from '../../../../../packages/mcp-tools/src/registry-advertised.js';
+import {
+  LOCAL_CODE_MODE_SEARCH,
+  LOCAL_CODE_MODE_TOOL,
+} from '../../../../../packages/mcp-tools/src/local-code-mode.js';
+import { bundledCodeModeRunner } from '../../../../../packages/mcp-tools/src/code-mode-package.js';
 import { toolGroupOf } from '../../../../../packages/mcp-tools/src/tool-groups.js';
 import {
   TOOL_SWITCH_SETTING,
@@ -44,6 +49,12 @@ function listing(context: AdminApiContext): ToolSwitchesResponse {
   const tools = advertisedToolDefinitions().map((tool) =>
     row(tool.name, 'aevra', true, (tool as { description?: unknown }).description),
   );
+  const codeMode =
+    context.settings?.get?.('execution.settings', {})?.codeModeEnabled === true &&
+    !!bundledCodeModeRunner();
+  for (const definition of [LOCAL_CODE_MODE_TOOL, LOCAL_CODE_MODE_SEARCH]) {
+    tools.push(row(definition.name, 'aevra', codeMode, definition.description));
+  }
   for (const record of context.mcpUpstreams?.list() ?? []) {
     const available = record.enabled && record.state === 'active';
     for (const tool of record.catalog?.tools ?? []) {
